@@ -10,7 +10,7 @@ import '../theme/app_text_styles.dart';
 
 class FocusTimerSession extends ChangeNotifier {
   FocusTimerSession(this.task)
-    : remaining = const Duration(minutes: 25),
+    : remaining = _focusDuration,
       focusLogs = List.of(task.focusLogs);
 
   static const _focusDuration = Duration(minutes: 25);
@@ -131,7 +131,8 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
       child: AnimatedBuilder(
         animation: _session,
         builder: (context, _) {
-          final totalFocusSeconds = _session.focusLogs.fold<int>(
+          final session = _session;
+          final totalFocusSeconds = session.focusLogs.fold<int>(
             0,
             (sum, log) => sum + log.durationSeconds,
           );
@@ -146,7 +147,7 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
                 icon: const Icon(Icons.arrow_back_rounded),
               ),
               actions: [
-                if (_session.isRunning)
+                if (session.isRunning && !_ownsSession)
                   IconButton(
                     onPressed: _minimize,
                     tooltip: 'Minimalkan timer',
@@ -171,7 +172,7 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
                   child: Column(
                     children: [
                       Icon(
-                        _session.isFocusPeriod
+                        session.isFocusPeriod
                             ? Icons.center_focus_strong_rounded
                             : Icons.coffee_rounded,
                         size: 34,
@@ -179,22 +180,22 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
                       ),
                       const SizedBox(height: AppSpacing.md),
                       Text(
-                        _session.isFocusPeriod
+                        session.isFocusPeriod
                             ? 'Waktu fokus'
                             : 'Waktu istirahat',
                         style: AppTextStyles.title,
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       Text(
-                        _formatDuration(_session.remaining),
+                        _formatDuration(session.remaining),
                         style: AppTextStyles.heading.copyWith(fontSize: 56),
                         semanticsLabel:
-                            '${_session.remaining.inMinutes} menit '
-                            '${_session.remaining.inSeconds % 60} detik',
+                            '${session.remaining.inMinutes} menit '
+                            '${session.remaining.inSeconds % 60} detik',
                       ),
                       const SizedBox(height: AppSpacing.lg),
                       Text(
-                        _session.isFocusPeriod
+                        session.isFocusPeriod
                             ? 'Satu sesi fokus berlangsung 25 menit.'
                             : 'Istirahat sejenak selama 5 menit.',
                         textAlign: TextAlign.center,
@@ -204,14 +205,14 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
                       SizedBox(
                         width: double.infinity,
                         child: FilledButton.icon(
-                          onPressed: _session.toggleTimer,
+                          onPressed: session.toggleTimer,
                           icon: Icon(
-                            _session.isRunning
+                            session.isRunning
                                 ? Icons.pause_rounded
                                 : Icons.play_arrow_rounded,
                           ),
                           label: Text(
-                            _session.isRunning ? 'Jeda' : 'Mulai fokus',
+                            session.isRunning ? 'Jeda' : 'Mulai fokus',
                           ),
                           style: FilledButton.styleFrom(
                             minimumSize: const Size.fromHeight(52),
@@ -243,9 +244,8 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
                       const SizedBox(width: AppSpacing.md),
                       Expanded(
                         child: Text(
-                          'Tercatat '
-                          '${_formatDuration(Duration(seconds: totalFocusSeconds))}'
-                          ' dalam ${_session.focusLogs.length} sesi fokus.',
+                          'Tercatat ${_formatDuration(Duration(seconds: totalFocusSeconds))}'
+                          ' dalam ${session.focusLogs.length} sesi fokus.',
                           style: AppTextStyles.body,
                         ),
                       ),
@@ -318,37 +318,31 @@ class _MiniFocusTimerState extends State<MiniFocusTimer> {
     return AnimatedBuilder(
       animation: widget.session,
       builder: (context, _) {
+        final session = widget.session;
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (_showActions) ...[
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _actionButton(
-                    tooltip: widget.session.isRunning
-                        ? 'Jeda timer'
-                        : 'Lanjutkan timer',
-                    icon: widget.session.isRunning
-                        ? Icons.pause_rounded
-                        : Icons.play_arrow_rounded,
-                    onPressed: widget.session.toggleTimer,
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  _actionButton(
-                    tooltip: 'Reset timer',
-                    icon: Icons.restart_alt_rounded,
-                    onPressed: widget.session.reset,
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  _actionButton(
-                    tooltip: 'Selesaikan timer',
-                    icon: Icons.check_rounded,
-                    color: AppColors.success,
-                    onPressed: widget.onFinish,
-                  ),
-                ],
+              _actionButton(
+                tooltip: session.isRunning ? 'Jeda timer' : 'Lanjutkan timer',
+                icon: session.isRunning
+                    ? Icons.pause_rounded
+                    : Icons.play_arrow_rounded,
+                onPressed: session.toggleTimer,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _actionButton(
+                tooltip: 'Reset timer',
+                icon: Icons.restart_alt_rounded,
+                onPressed: session.reset,
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              _actionButton(
+                tooltip: 'Selesaikan timer',
+                icon: Icons.check_rounded,
+                color: AppColors.success,
+                onPressed: widget.onFinish,
               ),
               const SizedBox(height: AppSpacing.sm),
             ],
@@ -371,14 +365,14 @@ class _MiniFocusTimerState extends State<MiniFocusTimer> {
                   height: 76,
                   child: Center(
                     child: Text(
-                      _formatDuration(widget.session.remaining),
+                      _formatDuration(session.remaining),
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
                       ),
                       semanticsLabel:
-                          'Timer ${_formatDuration(widget.session.remaining)}',
+                          'Timer ${_formatDuration(session.remaining)}',
                     ),
                   ),
                 ),

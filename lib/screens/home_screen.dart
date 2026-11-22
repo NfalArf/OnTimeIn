@@ -506,7 +506,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             if (_activeFocusSession case final session?)
               Positioned(
                 left: AppSpacing.lg,
-                bottom: AppSpacing.lg,
+                bottom: AppSpacing.sm,
                 child: MiniFocusTimer(
                   session: session,
                   onOpen: () => _openFocusTimer(session),

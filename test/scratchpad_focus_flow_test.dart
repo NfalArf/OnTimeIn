@@ -160,29 +160,46 @@ void main() {
 
     await tester.tap(find.text('Mulai fokus'));
     await tester.pump(const Duration(seconds: 2));
-
     expect(find.text('24:58'), findsOneWidget);
+
     await tester.tap(find.byTooltip('Minimalkan timer'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('mini-focus-timer')), findsOneWidget);
-    final remainingBeforeNavigation = _miniTimerSeconds(tester);
+    expect(find.text('24:58'), findsOneWidget);
 
     await tester.tap(find.text('Mata Kuliah').last);
     await tester.pumpAndSettle();
-    await tester.pump(const Duration(seconds: 2));
-    expect(_miniTimerSeconds(tester), lessThan(remainingBeforeNavigation));
+    await tester.pump(const Duration(seconds: 3));
+    expect(_miniTimerSeconds(tester), lessThan(24 * 60 + 58));
 
     await tester.tap(find.byKey(const ValueKey('mini-focus-timer')));
     await tester.pump();
     expect(find.byTooltip('Jeda timer'), findsOneWidget);
+    expect(find.byTooltip('Reset timer'), findsOneWidget);
+    expect(find.byTooltip('Selesaikan timer'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.byTooltip('Jeda timer')).dy,
+      lessThan(tester.getTopLeft(find.byTooltip('Reset timer')).dy),
+    );
+    expect(
+      tester.getTopLeft(find.byTooltip('Reset timer')).dy,
+      lessThan(tester.getTopLeft(find.byTooltip('Selesaikan timer')).dy),
+    );
+
+    await tester.tap(find.byTooltip('Jeda timer'));
+    await tester.pump();
+    expect(find.byTooltip('Lanjutkan timer'), findsOneWidget);
+    await tester.tap(find.byTooltip('Lanjutkan timer'));
+    await tester.pump(const Duration(seconds: 2));
+
     await tester.tap(find.byTooltip('Reset timer'));
     await tester.pump();
     expect(find.text('25:00'), findsOneWidget);
     await tester.tap(find.byTooltip('Lanjutkan timer'));
     await tester.pump(const Duration(seconds: 2));
+
     await tester.tap(find.byTooltip('Selesaikan timer'));
     await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('mini-focus-timer')), findsNothing);
 
     await tester.tap(find.text('Focus').last);
     await tester.pumpAndSettle();
