@@ -159,7 +159,14 @@ void main() {
     expect(find.text('Mulai fokus'), findsOneWidget);
 
     await tester.tap(find.text('Mulai fokus'));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Minimalkan timer'));
     await tester.pump(const Duration(seconds: 2));
+    expect(find.text('24:58'), findsOneWidget);
+    expect(find.byTooltip('Perbesar timer'), findsOneWidget);
+    await tester.tap(find.byTooltip('Perbesar timer'));
+    await tester.pump();
+
     final finishButton = find.text('Selesaikan dan simpan waktu');
     await tester.ensureVisible(finishButton);
     await tester.pumpAndSettle();

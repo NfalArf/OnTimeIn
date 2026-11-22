@@ -62,10 +62,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     final result = await Navigator.push<GroupSession>(
       context,
       MaterialPageRoute<GroupSession>(
-        builder: (_) => CreateSessionScreen(
-          tasks: widget.tasks,
-          existingSession: _session,
-        ),
+        builder: (_) =>
+            CreateSessionScreen(tasks: widget.tasks, existingSession: _session),
       ),
     );
 
@@ -75,9 +73,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
 
       ScaffoldMessenger.of(context).hideCurrentSnackBar();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Sesi kumpul berhasil diperbarui!'),
-        ),
+        const SnackBar(content: Text('Sesi kumpul berhasil diperbarui!')),
       );
     }
   }
@@ -106,7 +102,9 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     );
 
     if (confirmed == true && mounted) {
-      await NotificationService.instance.cancelGroupSessionReminder(_session.id);
+      await NotificationService.instance.cancelGroupSessionReminder(
+        _session.id,
+      );
       GroupRepository.instance.deleteSession(_session.id);
       Navigator.pop(context, true);
     }
@@ -158,7 +156,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   DropdownButtonFormField<String>(
-                    value: selectedRole,
+                    initialValue: selectedRole,
                     decoration: const InputDecoration(labelText: 'Peran'),
                     items: const [
                       DropdownMenuItem(
@@ -205,8 +203,9 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                       member: newMember,
                     );
 
-                    final updated =
-                        GroupRepository.instance.getSessionById(_session.id);
+                    final updated = GroupRepository.instance.getSessionById(
+                      _session.id,
+                    );
                     if (updated != null) {
                       setState(() => _session = updated);
                     }
@@ -266,7 +265,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveLocation = _session.sessionLocation ??
+    final effectiveLocation =
+        _session.sessionLocation ??
         SessionLocation(
           name: _session.location,
           address: 'Area Kampus Limau Manis',
@@ -310,10 +310,16 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                 value: 'delete',
                 child: Row(
                   children: [
-                    Icon(Icons.delete_outline,
-                        size: 18, color: AppColors.coral),
+                    Icon(
+                      Icons.delete_outline,
+                      size: 18,
+                      color: AppColors.coral,
+                    ),
                     SizedBox(width: 8),
-                    Text('Hapus Sesi', style: TextStyle(color: AppColors.coral)),
+                    Text(
+                      'Hapus Sesi',
+                      style: TextStyle(color: AppColors.coral),
+                    ),
                   ],
                 ),
               ),
@@ -425,14 +431,17 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                     padding: const EdgeInsets.all(AppSpacing.md),
                     decoration: BoxDecoration(
                       color: AppColors.canvas,
-                      borderRadius:
-                          BorderRadius.circular(AppSpacing.smallRadius),
+                      borderRadius: BorderRadius.circular(
+                        AppSpacing.smallRadius,
+                      ),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Agenda Pertemuan:',
-                            style: AppTextStyles.caption),
+                        const Text(
+                          'Agenda Pertemuan:',
+                          style: AppTextStyles.caption,
+                        ),
                         const SizedBox(height: 4),
                         Text(_session.description, style: AppTextStyles.body),
                       ],
@@ -475,8 +484,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                       color: AppColors.primary,
                     ),
                     const SizedBox(width: AppSpacing.sm),
-                    const Text('Status Kehadiran Saya',
-                        style: AppTextStyles.title),
+                    const Text(
+                      'Status Kehadiran Saya',
+                      style: AppTextStyles.title,
+                    ),
                     const Spacer(),
                     if (currentUser != null)
                       Container(
@@ -656,8 +667,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                                       ),
                                       decoration: BoxDecoration(
                                         color: AppColors.primarySoft,
-                                        borderRadius:
-                                            BorderRadius.circular(8),
+                                        borderRadius: BorderRadius.circular(8),
                                       ),
                                       child: const Text(
                                         'Anda',
@@ -792,8 +802,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: _simulateLocationChangeNotification,
-                        icon: const Icon(Icons.wrong_location_outlined,
-                            size: 16),
+                        icon: const Icon(
+                          Icons.wrong_location_outlined,
+                          size: 16,
+                        ),
                         label: const Text('Tes Ganti Lokasi'),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: AppColors.coral,
@@ -813,10 +825,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   }
 
   Widget _buildSectionHeader(String title) {
-    return Text(
-      title,
-      style: AppTextStyles.title.copyWith(fontSize: 16),
-    );
+    return Text(title, style: AppTextStyles.title.copyWith(fontSize: 16));
   }
 
   Widget _buildRsvpButton({

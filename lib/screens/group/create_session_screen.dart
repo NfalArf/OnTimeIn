@@ -63,14 +63,17 @@ class _CreateSessionScreenState extends State<CreateSessionScreen> {
       _longitudeController = TextEditingController(
         text: (session.sessionLocation?.longitude ?? 100.4661).toString(),
       );
-      _descriptionController =
-          TextEditingController(text: session.description);
+      _descriptionController = TextEditingController(text: session.description);
 
       _selectedDate = session.date;
-      _startTime =
-          TimeOfDay(hour: session.startHour, minute: session.startMinute);
+      _startTime = TimeOfDay(
+        hour: session.startHour,
+        minute: session.startMinute,
+      );
       _endTime = TimeOfDay(
-        hour: session.endHour > 0 ? session.endHour : (session.startHour + 2) % 24,
+        hour: session.endHour > 0
+            ? session.endHour
+            : (session.startHour + 2) % 24,
         minute: session.endMinute > 0 ? session.endMinute : session.startMinute,
       );
       _members = List<GroupMember>.from(session.members);
@@ -83,8 +86,9 @@ class _CreateSessionScreenState extends State<CreateSessionScreen> {
       }
     } else {
       _titleController = TextEditingController();
-      _locationNameController =
-          TextEditingController(text: 'Perpustakaan Pusat Unand');
+      _locationNameController = TextEditingController(
+        text: 'Perpustakaan Pusat Unand',
+      );
       _addressController = TextEditingController(
         text: 'Gedung Perpustakaan Pusat Kampus Limau Manis',
       );
@@ -178,7 +182,8 @@ class _CreateSessionScreenState extends State<CreateSessionScreen> {
     setState(() {
       _latitudeController.text = '-0.9144';
       _longitudeController.text = '100.4661';
-      _addressController.text = 'Kampus Limau Manis, Padang (Sinyal GPS Akurat)';
+      _addressController.text =
+          'Kampus Limau Manis, Padang (Sinyal GPS Akurat)';
       _isGettingGps = false;
     });
 
@@ -255,7 +260,7 @@ class _CreateSessionScreenState extends State<CreateSessionScreen> {
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   DropdownButtonFormField<String>(
-                    value: selectedRole,
+                    initialValue: selectedRole,
                     decoration: const InputDecoration(labelText: 'Peran'),
                     items: const [
                       DropdownMenuItem(
@@ -368,7 +373,8 @@ class _CreateSessionScreenState extends State<CreateSessionScreen> {
     // ================= FR-12: NOTIFIKASI REMINDER & PERUBAHAN =================
     // 1. Cek apakah ini mode edit dan lokasi berubah
     if (widget.isEditing) {
-      final oldLocation = widget.existingSession!.sessionLocation?.name ??
+      final oldLocation =
+          widget.existingSession!.sessionLocation?.name ??
           widget.existingSession!.location;
 
       if (oldLocation.trim().toLowerCase() !=
@@ -446,7 +452,7 @@ class _CreateSessionScreenState extends State<CreateSessionScreen> {
                   ),
                   const SizedBox(height: AppSpacing.md),
                   DropdownButtonFormField<Task>(
-                    value: _selectedTask,
+                    initialValue: _selectedTask,
                     isExpanded: true,
                     decoration: const InputDecoration(
                       labelText: 'Tugas Terkait',
@@ -479,8 +485,9 @@ class _CreateSessionScreenState extends State<CreateSessionScreen> {
                       ),
                       decoration: BoxDecoration(
                         color: AppColors.canvas,
-                        borderRadius:
-                            BorderRadius.circular(AppSpacing.smallRadius),
+                        borderRadius: BorderRadius.circular(
+                          AppSpacing.smallRadius,
+                        ),
                         border: Border.all(color: AppColors.line),
                       ),
                       child: Row(
@@ -493,8 +500,10 @@ class _CreateSessionScreenState extends State<CreateSessionScreen> {
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('Tanggal Pertemuan',
-                                  style: AppTextStyles.caption),
+                              const Text(
+                                'Tanggal Pertemuan',
+                                style: AppTextStyles.caption,
+                              ),
                               Text(
                                 '${_selectedDate.day}/${_selectedDate.month}/${_selectedDate.year}',
                                 style: AppTextStyles.body.copyWith(
@@ -504,8 +513,10 @@ class _CreateSessionScreenState extends State<CreateSessionScreen> {
                             ],
                           ),
                           const Spacer(),
-                          const Icon(Icons.arrow_drop_down,
-                              color: AppColors.mutedInk),
+                          const Icon(
+                            Icons.arrow_drop_down,
+                            color: AppColors.mutedInk,
+                          ),
                         ],
                       ),
                     ),
@@ -517,26 +528,33 @@ class _CreateSessionScreenState extends State<CreateSessionScreen> {
                       Expanded(
                         child: InkWell(
                           onTap: _pickStartTime,
-                          borderRadius:
-                              BorderRadius.circular(AppSpacing.smallRadius),
+                          borderRadius: BorderRadius.circular(
+                            AppSpacing.smallRadius,
+                          ),
                           child: Container(
                             padding: const EdgeInsets.all(AppSpacing.md),
                             decoration: BoxDecoration(
                               color: AppColors.canvas,
-                              borderRadius:
-                                  BorderRadius.circular(AppSpacing.smallRadius),
+                              borderRadius: BorderRadius.circular(
+                                AppSpacing.smallRadius,
+                              ),
                               border: Border.all(color: AppColors.line),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('Jam Mulai',
-                                    style: AppTextStyles.caption),
+                                const Text(
+                                  'Jam Mulai',
+                                  style: AppTextStyles.caption,
+                                ),
                                 const SizedBox(height: 2),
                                 Row(
                                   children: [
-                                    const Icon(Icons.access_time_rounded,
-                                        size: 16, color: AppColors.primary),
+                                    const Icon(
+                                      Icons.access_time_rounded,
+                                      size: 16,
+                                      color: AppColors.primary,
+                                    ),
                                     const SizedBox(width: 6),
                                     Text(
                                       _startTime.format(context),
@@ -555,26 +573,33 @@ class _CreateSessionScreenState extends State<CreateSessionScreen> {
                       Expanded(
                         child: InkWell(
                           onTap: _pickEndTime,
-                          borderRadius:
-                              BorderRadius.circular(AppSpacing.smallRadius),
+                          borderRadius: BorderRadius.circular(
+                            AppSpacing.smallRadius,
+                          ),
                           child: Container(
                             padding: const EdgeInsets.all(AppSpacing.md),
                             decoration: BoxDecoration(
                               color: AppColors.canvas,
-                              borderRadius:
-                                  BorderRadius.circular(AppSpacing.smallRadius),
+                              borderRadius: BorderRadius.circular(
+                                AppSpacing.smallRadius,
+                              ),
                               border: Border.all(color: AppColors.line),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Text('Jam Selesai',
-                                    style: AppTextStyles.caption),
+                                const Text(
+                                  'Jam Selesai',
+                                  style: AppTextStyles.caption,
+                                ),
                                 const SizedBox(height: 2),
                                 Row(
                                   children: [
-                                    const Icon(Icons.timer_off_outlined,
-                                        size: 16, color: AppColors.coral),
+                                    const Icon(
+                                      Icons.timer_off_outlined,
+                                      size: 16,
+                                      color: AppColors.coral,
+                                    ),
                                     const SizedBox(width: 6),
                                     Text(
                                       _endTime.format(context),
@@ -597,8 +622,7 @@ class _CreateSessionScreenState extends State<CreateSessionScreen> {
                     maxLines: 3,
                     decoration: const InputDecoration(
                       labelText: 'Agenda / Catatan Pembahasan',
-                      hintText:
-                          'Tuliskan hal-hal yang perlu disiapkan atau dibahas...',
+                      hintText: 'Tuliskan hal-hal yang perlu disiapkan atau dibahas...',
                       alignLabelWithHint: true,
                     ),
                   ),
@@ -778,8 +802,9 @@ class _CreateSessionScreenState extends State<CreateSessionScreen> {
                         ),
                         decoration: BoxDecoration(
                           color: AppColors.canvas,
-                          borderRadius:
-                              BorderRadius.circular(AppSpacing.smallRadius),
+                          borderRadius: BorderRadius.circular(
+                            AppSpacing.smallRadius,
+                          ),
                           border: Border.all(color: AppColors.line),
                         ),
                         child: Row(
@@ -821,8 +846,9 @@ class _CreateSessionScreenState extends State<CreateSessionScreen> {
                                           ),
                                           decoration: BoxDecoration(
                                             color: AppColors.primarySoft,
-                                            borderRadius:
-                                                BorderRadius.circular(10),
+                                            borderRadius: BorderRadius.circular(
+                                              10,
+                                            ),
                                           ),
                                           child: const Text(
                                             'Anda',
@@ -925,7 +951,7 @@ class _CreateSessionScreenState extends State<CreateSessionScreen> {
               Icon(icon, size: 20, color: AppColors.primary),
               const SizedBox(width: AppSpacing.sm),
               Expanded(child: Text(title, style: AppTextStyles.title)),
-              if (action != null) action,
+              ?action,
             ],
           ),
           const Divider(height: 24),

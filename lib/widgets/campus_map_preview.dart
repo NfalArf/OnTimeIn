@@ -67,7 +67,7 @@ class CampusMapPreview extends StatelessWidget {
         border: Border.all(color: AppColors.line),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
+            color: Colors.black.withValues(alpha: 0.04),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -101,7 +101,7 @@ class CampusMapPreview extends StatelessWidget {
                       vertical: 4,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.92),
+                      color: Colors.white.withValues(alpha: 0.92),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(color: AppColors.line),
                     ),
@@ -137,7 +137,7 @@ class CampusMapPreview extends StatelessWidget {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.ink.withOpacity(0.85),
+                      color: AppColors.ink.withValues(alpha: 0.85),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Row(
@@ -173,11 +173,11 @@ class CampusMapPreview extends StatelessWidget {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.95),
+                      color: Colors.white.withValues(alpha: 0.95),
                       borderRadius: BorderRadius.circular(10),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.08),
+                          color: Colors.black.withValues(alpha: 0.08),
                           blurRadius: 6,
                         ),
                       ],
@@ -272,8 +272,9 @@ class CampusMapPreview extends StatelessWidget {
                         style: FilledButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           shape: RoundedRectangleBorder(
-                            borderRadius:
-                                BorderRadius.circular(AppSpacing.smallRadius),
+                            borderRadius: BorderRadius.circular(
+                              AppSpacing.smallRadius,
+                            ),
                           ),
                         ),
                       ),
@@ -289,8 +290,9 @@ class CampusMapPreview extends StatelessWidget {
                           vertical: 10,
                         ),
                         shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(AppSpacing.smallRadius),
+                          borderRadius: BorderRadius.circular(
+                            AppSpacing.smallRadius,
+                          ),
                         ),
                       ),
                     ),
@@ -306,10 +308,7 @@ class CampusMapPreview extends StatelessWidget {
 }
 
 class _CampusMapPainter extends CustomPainter {
-  const _CampusMapPainter({
-    required this.latitude,
-    required this.longitude,
-  });
+  const _CampusMapPainter({required this.latitude, required this.longitude});
 
   final double latitude;
   final double longitude;
@@ -461,18 +460,18 @@ class _CampusMapPainter extends CustomPainter {
 
     // Outer radar pulse
     final pulsePaint = Paint()
-      ..color = AppColors.coral.withOpacity(0.18)
+      ..color = AppColors.coral.withValues(alpha: 0.18)
       ..style = PaintingStyle.fill;
     canvas.drawCircle(pinCenter, 30, pulsePaint);
 
     final innerPulsePaint = Paint()
-      ..color = AppColors.coral.withOpacity(0.35)
+      ..color = AppColors.coral.withValues(alpha: 0.35)
       ..style = PaintingStyle.fill;
     canvas.drawCircle(pinCenter, 18, innerPulsePaint);
 
     // Marker drop shadow
     final shadowPaint = Paint()
-      ..color = Colors.black.withOpacity(0.2)
+      ..color = Colors.black.withValues(alpha: 0.2)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3);
     canvas.drawCircle(pinCenter.translate(0, 4), 7, shadowPaint);
 

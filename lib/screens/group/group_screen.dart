@@ -12,11 +12,7 @@ import 'create_session_screen.dart';
 import 'group_detail_screen.dart';
 
 class GroupScreen extends StatefulWidget {
-  const GroupScreen({
-    super.key,
-    required this.tasks,
-    this.repository,
-  });
+  const GroupScreen({super.key, required this.tasks, this.repository});
 
   final List<Task> tasks;
   final GroupRepository? repository;
@@ -74,7 +70,9 @@ class _GroupScreenState extends State<GroupScreen> {
     if (widget.tasks.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Tambahkan tugas akademik terlebih dahulu di menu Home.'),
+          content: Text(
+            'Tambahkan tugas akademik terlebih dahulu di menu Home.',
+          ),
         ),
       );
       return;
@@ -106,10 +104,8 @@ class _GroupScreenState extends State<GroupScreen> {
     final result = await Navigator.push<dynamic>(
       context,
       MaterialPageRoute<dynamic>(
-        builder: (_) => GroupDetailScreen(
-          session: session,
-          tasks: widget.tasks,
-        ),
+        builder: (_) =>
+            GroupDetailScreen(session: session, tasks: widget.tasks),
       ),
     );
 
@@ -127,10 +123,8 @@ class _GroupScreenState extends State<GroupScreen> {
     final updated = await Navigator.push<GroupSession>(
       context,
       MaterialPageRoute<GroupSession>(
-        builder: (_) => CreateSessionScreen(
-          tasks: widget.tasks,
-          existingSession: session,
-        ),
+        builder: (_) =>
+            CreateSessionScreen(tasks: widget.tasks, existingSession: session),
       ),
     );
 
@@ -258,7 +252,7 @@ class _GroupScreenState extends State<GroupScreen> {
               borderRadius: BorderRadius.circular(AppSpacing.radius),
               boxShadow: [
                 BoxShadow(
-                  color: AppColors.primary.withOpacity(0.2),
+                  color: AppColors.primary.withValues(alpha: 0.2),
                   blurRadius: 10,
                   offset: const Offset(0, 4),
                 ),
@@ -284,7 +278,7 @@ class _GroupScreenState extends State<GroupScreen> {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.2),
+                        color: Colors.white.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: const Text(
@@ -438,8 +432,8 @@ class _GroupScreenState extends State<GroupScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
         color: highlight
-            ? AppColors.amber.withOpacity(0.3)
-            : Colors.white.withOpacity(0.15),
+            ? AppColors.amber.withValues(alpha: 0.3)
+            : Colors.white.withValues(alpha: 0.15),
         borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
@@ -491,7 +485,7 @@ class _GroupScreenState extends State<GroupScreen> {
         border: Border.all(color: AppColors.line),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.02),
+            color: Colors.black.withValues(alpha: 0.02),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),
@@ -744,7 +738,9 @@ class _GroupScreenState extends State<GroupScreen> {
                           color: currentUser.rsvpStatus.softColor,
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                            color: currentUser.rsvpStatus.color.withOpacity(0.3),
+                            color: currentUser.rsvpStatus.color.withValues(
+                              alpha: 0.3,
+                            ),
                           ),
                         ),
                         child: PopupMenuButton<RsvpStatus>(
