@@ -39,6 +39,8 @@ void main() {
           FocusLog(durationSeconds: 300, date: DateTime(2026, 11, 14)),
         ],
         attachmentPath: 'task-photo.jpg',
+        voiceNotePath: 'task-voice-note.m4a',
+        voiceNoteDurationSeconds: 42,
       );
       final repository = AppDataRepository(
         storageFile: storageFile,
@@ -73,6 +75,8 @@ void main() {
       );
       expect(persistedTask.focusLogs.single.durationSeconds, 300);
       expect(persistedTask.attachmentPath, 'task-photo.jpg');
+      expect(persistedTask.voiceNotePath, 'task-voice-note.m4a');
+      expect(persistedTask.voiceNoteDurationSeconds, 42);
       expect(persistedAdded.isCompleted, isTrue);
       expect(persistedAdded.attachmentPath, 'new-photo.jpg');
 

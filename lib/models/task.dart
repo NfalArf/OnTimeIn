@@ -14,6 +14,8 @@ class Task {
     this.scratchpad,
     this.focusLogs = const [],
     this.attachmentPath,
+    this.voiceNotePath,
+    this.voiceNoteDurationSeconds,
   });
 
   final int id;
@@ -25,6 +27,8 @@ class Task {
   final Scratchpad? scratchpad;
   final List<FocusLog> focusLogs;
   final String? attachmentPath;
+  final String? voiceNotePath;
+  final int? voiceNoteDurationSeconds;
 
   factory Task.fromJson(Map<String, dynamic> json) {
     final priorityName = json['priority'];
@@ -54,6 +58,8 @@ class Task {
           )
           .toList(),
       attachmentPath: json['attachmentPath'] as String?,
+      voiceNotePath: json['voiceNotePath'] as String?,
+      voiceNoteDurationSeconds: json['voiceNoteDurationSeconds'] as int?,
     );
   }
 
@@ -67,6 +73,8 @@ class Task {
     'scratchpad': scratchpad?.toJson(),
     'focusLogs': focusLogs.map((log) => log.toJson()).toList(),
     'attachmentPath': attachmentPath,
+    'voiceNotePath': voiceNotePath,
+    'voiceNoteDurationSeconds': voiceNoteDurationSeconds,
   };
 
   Task copyWith({
@@ -81,6 +89,9 @@ class Task {
     List<FocusLog>? focusLogs,
     String? attachmentPath,
     bool clearAttachment = false,
+    String? voiceNotePath,
+    int? voiceNoteDurationSeconds,
+    bool clearVoiceNote = false,
   }) {
     return Task(
       id: id ?? this.id,
@@ -94,6 +105,12 @@ class Task {
       attachmentPath: clearAttachment
           ? null
           : attachmentPath ?? this.attachmentPath,
+      voiceNotePath: clearVoiceNote
+          ? null
+          : voiceNotePath ?? this.voiceNotePath,
+      voiceNoteDurationSeconds: clearVoiceNote
+          ? null
+          : voiceNoteDurationSeconds ?? this.voiceNoteDurationSeconds,
     );
   }
 }

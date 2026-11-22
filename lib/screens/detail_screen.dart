@@ -1,10 +1,16 @@
+import 'dart:async';
+
+import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:record/record.dart';
 
 import '../data/group_repository.dart';
 import '../models/group_session.dart';
 import '../models/scratchpad.dart';
 import '../models/task.dart';
 import '../routes/app_routes.dart';
+import '../services/task_voice_note_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
@@ -28,8 +34,135 @@ class DetailScreen extends StatefulWidget {
 class _DetailScreenState extends State<DetailScreen> {
   String? _catatan;
   late Task _task = widget.task;
+  final AudioRecorder _recorder = AudioRecorder();
+  final AudioPlayer _player = AudioPlayer();
+  final Stopwatch _recordingStopwatch = Stopwatch();
+  Timer? _recordingTimer;
+  bool _isRecording = false;
+  bool _isPlaying = false;
+  String? _recordingPath;
+  int _recordingSeconds = 0;
 
-  void _close() => Navigator.pop(context, _task);
+  @override
+  void initState() {
+    super.initState();
+    _player.onPlayerStateChanged.listen((state) {
+      if (mounted) setState(() => _isPlaying = state == PlayerState.playing);
+    });
+  }
+
+  @override
+  void dispose() {
+    _recordingTimer?.cancel();
+    unawaited(_recorder.dispose());
+    unawaited(_player.dispose());
+    super.dispose();
+  }
+
+  Future<void> _close() async {
+    if (_isRecording) {
+      await _stopVoiceNote();
+      if (!mounted || _isRecording) return;
+    }
+    if (mounted) Navigator.pop(context, _task);
+  }
+
+  Future<void> _startVoiceNote() async {
+    if (kIsWeb) {
+      _showMessage('Perekaman voice note tersedia di aplikasi Android.');
+      return;
+    }
+
+    try {
+      await _player.stop();
+      if (!await _recorder.hasPermission()) {
+        _showMessage('Izin mikrofon diperlukan untuk merekam voice note.');
+        return;
+      }
+      final path = await TaskVoiceNoteService.createRecordingPath(_task.id);
+      await _recorder.start(
+        const RecordConfig(encoder: AudioEncoder.aacLc),
+        path: path,
+      );
+      _recordingPath = path;
+      _recordingStopwatch
+        ..reset()
+        ..start();
+      _recordingTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) {
+          setState(
+            () => _recordingSeconds = _recordingStopwatch.elapsed.inSeconds,
+          );
+        }
+      });
+      setState(() => _isRecording = true);
+    } on Exception catch (error) {
+      _showMessage('Gagal memulai rekaman: $error');
+    }
+  }
+
+  Future<void> _stopVoiceNote() async {
+    try {
+      final path = await _recorder.stop();
+      _recordingStopwatch.stop();
+      _recordingTimer?.cancel();
+      _recordingTimer = null;
+      final savedPath = path ?? _recordingPath;
+      if (savedPath == null) {
+        throw FormatException('File rekaman tidak ditemukan.');
+      }
+
+      final duration = _recordingStopwatch.elapsed.inSeconds;
+      setState(() {
+        _isRecording = false;
+        _recordingSeconds = duration;
+        _task = _task.copyWith(
+          voiceNotePath: savedPath,
+          voiceNoteDurationSeconds: duration,
+        );
+      });
+      _showMessage('Voice note berhasil disimpan.');
+    } on Exception catch (error) {
+      _showMessage('Gagal menyimpan voice note: $error');
+    }
+  }
+
+  Future<void> _toggleVoiceNotePlayback() async {
+    final path = _task.voiceNotePath;
+    if (path == null) return;
+    try {
+      if (_isPlaying) {
+        await _player.pause();
+      } else {
+        await _player.play(kIsWeb ? UrlSource(path) : DeviceFileSource(path));
+      }
+    } on Exception catch (error) {
+      _showMessage('Voice note tidak dapat diputar: $error');
+    }
+  }
+
+  Future<void> _deleteVoiceNote() async {
+    if (_task.voiceNotePath == null) return;
+    try {
+      await _player.stop();
+      setState(() => _task = _task.copyWith(clearVoiceNote: true));
+      _showMessage('Voice note berhasil dihapus.');
+    } on Exception catch (error) {
+      _showMessage('Gagal menghapus voice note: $error');
+    }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  String _formatRecordingDuration(int seconds) {
+    final minutes = (seconds ~/ 60).toString().padLeft(2, '0');
+    final remainder = (seconds % 60).toString().padLeft(2, '0');
+    return '$minutes:$remainder';
+  }
 
   Future<void> _bukaScratchpad() async {
     final result = await Navigator.push<ScratchpadEditResult>(
@@ -175,6 +308,57 @@ class _DetailScreenState extends State<DetailScreen> {
             _DetailRow(
               label: 'Status',
               value: _task.isCompleted ? 'Completed' : 'Not completed',
+            ),
+            const SizedBox(height: AppSpacing.xl),
+            Text('Voice Note', style: AppTextStyles.title),
+            const SizedBox(height: AppSpacing.sm),
+            if (_task.voiceNotePath != null) ...[
+              Row(
+                children: [
+                  IconButton.filledTonal(
+                    tooltip: _isPlaying
+                        ? 'Jeda voice note'
+                        : 'Putar voice note',
+                    onPressed: _toggleVoiceNotePlayback,
+                    icon: Icon(
+                      _isPlaying
+                          ? Icons.pause_rounded
+                          : Icons.play_arrow_rounded,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      'Voice note tersimpan'
+                      '${_task.voiceNoteDurationSeconds == null ? '' : ' • ${_formatRecordingDuration(_task.voiceNoteDurationSeconds!)}'}',
+                      style: AppTextStyles.body,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Hapus voice note',
+                    onPressed: _deleteVoiceNote,
+                    icon: const Icon(Icons.delete_outline_rounded),
+                  ),
+                ],
+              ),
+            ] else
+              const Text(
+                'Rekam instruksi suara untuk tugas ini.',
+                style: AppTextStyles.caption,
+              ),
+            const SizedBox(height: AppSpacing.sm),
+            FilledButton.tonalIcon(
+              onPressed: _isRecording ? _stopVoiceNote : _startVoiceNote,
+              icon: Icon(
+                _isRecording ? Icons.stop_circle_outlined : Icons.mic_none,
+              ),
+              label: Text(
+                _isRecording
+                    ? 'Simpan rekaman ${_formatRecordingDuration(_recordingSeconds)}'
+                    : _task.voiceNotePath == null
+                    ? 'Rekam Voice Note'
+                    : 'Rekam Ulang',
+              ),
             ),
             const SizedBox(height: AppSpacing.xl),
             Text(

@@ -6,6 +6,8 @@ import '../data/task_repository.dart';
 import '../models/scratchpad.dart';
 import '../models/task.dart';
 import '../routes/app_routes.dart';
+import '../services/home_widget_service.dart';
+import '../services/task_voice_note_service.dart';
 import '../screens/all_tasks_screen.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -90,6 +92,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _tasks = List<Task>.of(tasks);
         _tasks.sort((a, b) => a.deadline.compareTo(b.deadline));
       });
+      await _refreshHomeWidget();
       await _refreshReminders();
       if (mounted && !_reminderService.notificationsEnabled && !kIsWeb) {
         _showMessage('Izin notifikasi belum diberikan.');
@@ -132,6 +135,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _tasks.add(taskWithId);
       _tasks.sort((a, b) => a.deadline.compareTo(b.deadline));
     });
+    await _refreshHomeWidget();
     await _refreshReminders();
 
     if (!mounted) return;
@@ -335,6 +339,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     setState(() {
       _tasks.removeWhere((item) => item.id == task.id);
     });
+    await _refreshHomeWidget();
 
     try {
       await _reminderService.cancelReminders(task.id);
@@ -342,6 +347,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     } on Exception catch (error) {
       if (mounted) {
         _showMessage('Task dihapus, tetapi pembersihan data gagal: $error');
+      }
+    }
+    if (task.voiceNotePath != null) {
+      try {
+        await TaskVoiceNoteService.deleteRecording(task.voiceNotePath!);
+      } on Exception catch (error) {
+        if (mounted) {
+          _showMessage('Voice note tugas tidak dapat dihapus: $error');
+        }
       }
     }
     await _refreshDailyReminders();
@@ -361,12 +375,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       _tasks[index] = updatedTask;
       _tasks.sort((first, second) => first.deadline.compareTo(second.deadline));
     });
+    await _refreshHomeWidget();
 
     if (previousTask.attachmentPath != updatedTask.attachmentPath) {
       try {
         await TaskAttachmentService.deletePhoto(previousTask.attachmentPath);
       } on Exception catch (error) {
         if (mounted) _showMessage('Foto lama tidak dapat dihapus: $error');
+      }
+    }
+    if (previousTask.voiceNotePath != updatedTask.voiceNotePath &&
+        previousTask.voiceNotePath != null) {
+      try {
+        await TaskVoiceNoteService.deleteRecording(previousTask.voiceNotePath!);
+      } on Exception catch (error) {
+        if (mounted) {
+          _showMessage('Voice note lama tidak dapat dihapus: $error');
+        }
       }
     }
 
@@ -393,6 +418,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   Future<void> _refreshDailyReminders() async {
     await _reminderService.refreshDailyReminders(_tasks);
+  }
+
+  Future<void> _refreshHomeWidget() async {
+    try {
+      await HomeWidgetService.updateTaskSummary(_tasks);
+    } on Exception catch (error) {
+      if (mounted) _showMessage('Widget ringkasan gagal diperbarui: $error');
+    }
   }
 
   @override
