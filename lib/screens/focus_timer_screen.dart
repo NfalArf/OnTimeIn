@@ -8,138 +8,111 @@ import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
 
-class FocusTimerScreen extends StatefulWidget {
-  const FocusTimerScreen({super.key, required this.task});
+class FocusTimerSession extends ChangeNotifier {
+  FocusTimerSession(this.task)
+    : remaining = const Duration(minutes: 25),
+      focusLogs = List.of(task.focusLogs);
 
-  final Task task;
-
-  @override
-  State<FocusTimerScreen> createState() => _FocusTimerScreenState();
-}
-
-class _FocusTimerScreenState extends State<FocusTimerScreen> {
   static const _focusDuration = Duration(minutes: 25);
   static const _breakDuration = Duration(minutes: 5);
 
-  late Duration _remaining = _focusDuration;
-  late List<FocusLog> _focusLogs = List.of(widget.task.focusLogs);
+  final Task task;
+  final List<FocusLog> focusLogs;
+  Duration remaining;
   Timer? _timer;
-  bool _isFocusPeriod = true;
-  bool _isRunning = false;
-  bool _isMinimized = false;
+  bool isFocusPeriod = true;
+  bool isRunning = false;
   int _elapsedFocusSeconds = 0;
+
+  void toggleTimer() {
+    if (isRunning) {
+      _timer?.cancel();
+      isRunning = false;
+      notifyListeners();
+      return;
+    }
+
+    isRunning = true;
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      remaining -= const Duration(seconds: 1);
+      if (isFocusPeriod) _elapsedFocusSeconds++;
+
+      if (remaining == Duration.zero) {
+        if (isFocusPeriod) {
+          _recordFocusLog(_elapsedFocusSeconds);
+          _elapsedFocusSeconds = 0;
+          isFocusPeriod = false;
+          remaining = _breakDuration;
+        } else {
+          isFocusPeriod = true;
+          remaining = _focusDuration;
+        }
+      }
+
+      notifyListeners();
+    });
+    notifyListeners();
+  }
+
+  void reset() {
+    _timer?.cancel();
+    isRunning = false;
+    isFocusPeriod = true;
+    remaining = _focusDuration;
+    _elapsedFocusSeconds = 0;
+    notifyListeners();
+  }
+
+  Task finish() {
+    _timer?.cancel();
+    isRunning = false;
+    _recordFocusLog(_elapsedFocusSeconds);
+    _elapsedFocusSeconds = 0;
+    notifyListeners();
+    return task.copyWith(focusLogs: List.of(focusLogs));
+  }
+
+  void _recordFocusLog(int durationSeconds) {
+    if (durationSeconds <= 0) return;
+    focusLogs.add(
+      FocusLog(durationSeconds: durationSeconds, date: DateTime.now()),
+    );
+  }
 
   @override
   void dispose() {
     _timer?.cancel();
     super.dispose();
   }
+}
 
-  void _toggleTimer() {
-    if (_isRunning) {
-      _timer?.cancel();
-      setState(() => _isRunning = false);
-      return;
-    }
+class FocusTimerScreen extends StatefulWidget {
+  const FocusTimerScreen({super.key, required this.task, this.session});
 
-    setState(() => _isRunning = true);
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
+  final Task task;
+  final FocusTimerSession? session;
 
-      setState(() {
-        _remaining -= const Duration(seconds: 1);
-        if (_isFocusPeriod) _elapsedFocusSeconds++;
+  @override
+  State<FocusTimerScreen> createState() => _FocusTimerScreenState();
+}
 
-        if (_remaining == Duration.zero) {
-          if (_isFocusPeriod) {
-            _recordFocusLog(_elapsedFocusSeconds);
-            _elapsedFocusSeconds = 0;
-            _isFocusPeriod = false;
-            _remaining = _breakDuration;
-          } else {
-            _isFocusPeriod = true;
-            _remaining = _focusDuration;
-          }
-        }
-      });
-    });
-  }
+class _FocusTimerScreenState extends State<FocusTimerScreen> {
+  late final FocusTimerSession _session =
+      widget.session ?? FocusTimerSession(widget.task);
+  late final bool _ownsSession = widget.session == null;
 
-  Widget _buildMinimizedTimer() {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(AppSpacing.radius),
-        border: Border.all(color: AppColors.line),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            _isFocusPeriod
-                ? Icons.center_focus_strong_rounded
-                : Icons.coffee_rounded,
-            color: AppColors.primary,
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _isFocusPeriod ? 'Waktu fokus' : 'Waktu istirahat',
-                  style: AppTextStyles.caption,
-                ),
-                Text(
-                  _formatDuration(_remaining),
-                  style: AppTextStyles.title,
-                  semanticsLabel:
-                      '${_remaining.inMinutes} menit ${_remaining.inSeconds % 60} detik',
-                ),
-              ],
-            ),
-          ),
-          IconButton(
-            onPressed: _toggleTimer,
-            tooltip: _isRunning ? 'Jeda timer' : 'Lanjutkan timer',
-            icon: Icon(
-              _isRunning ? Icons.pause_rounded : Icons.play_arrow_rounded,
-            ),
-          ),
-          IconButton(
-            onPressed: () => setState(() => _isMinimized = false),
-            tooltip: 'Perbesar timer',
-            icon: const Icon(Icons.open_in_full_rounded),
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _recordFocusLog(int durationSeconds) {
-    if (durationSeconds <= 0) return;
-    _focusLogs = [
-      ..._focusLogs,
-      FocusLog(durationSeconds: durationSeconds, date: DateTime.now()),
-    ];
-  }
-
-  Task _updatedTask() {
-    final logs = List<FocusLog>.of(_focusLogs);
-    if (_isFocusPeriod && _elapsedFocusSeconds > 0) {
-      logs.add(
-        FocusLog(durationSeconds: _elapsedFocusSeconds, date: DateTime.now()),
-      );
-    }
-    return widget.task.copyWith(focusLogs: logs);
+  @override
+  void dispose() {
+    if (_ownsSession) _session.dispose();
+    super.dispose();
   }
 
   void _close() {
-    _timer?.cancel();
-    Navigator.pop(context, _updatedTask());
+    Navigator.pop(context, _session.finish());
+  }
+
+  void _minimize() {
+    Navigator.pop<Task>(context);
   }
 
   String _formatDuration(Duration duration) {
@@ -150,129 +123,270 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final totalFocusSeconds = _focusLogs.fold<int>(
-      0,
-      (sum, log) => sum + log.durationSeconds,
-    );
-
     return PopScope<Task>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _close();
       },
-      child: Scaffold(
-        backgroundColor: AppColors.canvas,
-        appBar: AppBar(
-          title: const Text('Focus Timer'),
-          leading: IconButton(
-            onPressed: _close,
-            tooltip: 'Kembali',
-            icon: const Icon(Icons.arrow_back_rounded),
-          ),
-          actions: [
-            if (_isRunning && !_isMinimized)
-              IconButton(
-                onPressed: () => setState(() => _isMinimized = true),
-                tooltip: 'Minimalkan timer',
-                icon: const Icon(Icons.minimize_rounded),
+      child: AnimatedBuilder(
+        animation: _session,
+        builder: (context, _) {
+          final totalFocusSeconds = _session.focusLogs.fold<int>(
+            0,
+            (sum, log) => sum + log.durationSeconds,
+          );
+
+          return Scaffold(
+            backgroundColor: AppColors.canvas,
+            appBar: AppBar(
+              title: const Text('Focus Timer'),
+              leading: IconButton(
+                onPressed: _close,
+                tooltip: 'Kembali',
+                icon: const Icon(Icons.arrow_back_rounded),
               ),
-          ],
-        ),
-        body: ListView(
-          padding: const EdgeInsets.all(AppSpacing.page),
-          children: [
-            Text(widget.task.title, style: AppTextStyles.title),
-            const SizedBox(height: AppSpacing.xs),
-            Text(widget.task.course, style: AppTextStyles.caption),
-            const SizedBox(height: AppSpacing.xxl),
-            if (_isMinimized)
-              _buildMinimizedTimer()
-            else
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.xl),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(AppSpacing.radius),
-                  border: Border.all(color: AppColors.line),
-                ),
-                child: Column(
-                  children: [
-                    Icon(
-                      _isFocusPeriod
-                          ? Icons.center_focus_strong_rounded
-                          : Icons.coffee_rounded,
-                      size: 34,
-                      color: AppColors.primary,
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                    Text(
-                      _isFocusPeriod ? 'Waktu fokus' : 'Waktu istirahat',
-                      style: AppTextStyles.title,
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Text(
-                      _formatDuration(_remaining),
-                      style: AppTextStyles.heading.copyWith(fontSize: 56),
-                      semanticsLabel:
-                          '${_remaining.inMinutes} menit ${_remaining.inSeconds % 60} detik',
-                    ),
-                    const SizedBox(height: AppSpacing.lg),
-                    Text(
-                      _isFocusPeriod
-                          ? 'Satu sesi fokus berlangsung 25 menit.'
-                          : 'Istirahat sejenak selama 5 menit.',
-                      textAlign: TextAlign.center,
-                      style: AppTextStyles.caption,
-                    ),
-                    const SizedBox(height: AppSpacing.xl),
-                    SizedBox(
-                      width: double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: _toggleTimer,
-                        icon: Icon(
-                          _isRunning
-                              ? Icons.pause_rounded
-                              : Icons.play_arrow_rounded,
-                        ),
-                        label: Text(_isRunning ? 'Jeda' : 'Mulai fokus'),
-                        style: FilledButton.styleFrom(
-                          minimumSize: const Size.fromHeight(52),
+              actions: [
+                if (_session.isRunning)
+                  IconButton(
+                    onPressed: _minimize,
+                    tooltip: 'Minimalkan timer',
+                    icon: const Icon(Icons.minimize_rounded),
+                  ),
+              ],
+            ),
+            body: ListView(
+              padding: const EdgeInsets.all(AppSpacing.page),
+              children: [
+                Text(widget.task.title, style: AppTextStyles.title),
+                const SizedBox(height: AppSpacing.xs),
+                Text(widget.task.course, style: AppTextStyles.caption),
+                const SizedBox(height: AppSpacing.xxl),
+                Container(
+                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    borderRadius: BorderRadius.circular(AppSpacing.radius),
+                    border: Border.all(color: AppColors.line),
+                  ),
+                  child: Column(
+                    children: [
+                      Icon(
+                        _session.isFocusPeriod
+                            ? Icons.center_focus_strong_rounded
+                            : Icons.coffee_rounded,
+                        size: 34,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Text(
+                        _session.isFocusPeriod
+                            ? 'Waktu fokus'
+                            : 'Waktu istirahat',
+                        style: AppTextStyles.title,
+                      ),
+                      const SizedBox(height: AppSpacing.sm),
+                      Text(
+                        _formatDuration(_session.remaining),
+                        style: AppTextStyles.heading.copyWith(fontSize: 56),
+                        semanticsLabel:
+                            '${_session.remaining.inMinutes} menit '
+                            '${_session.remaining.inSeconds % 60} detik',
+                      ),
+                      const SizedBox(height: AppSpacing.lg),
+                      Text(
+                        _session.isFocusPeriod
+                            ? 'Satu sesi fokus berlangsung 25 menit.'
+                            : 'Istirahat sejenak selama 5 menit.',
+                        textAlign: TextAlign.center,
+                        style: AppTextStyles.caption,
+                      ),
+                      const SizedBox(height: AppSpacing.xl),
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: _session.toggleTimer,
+                          icon: Icon(
+                            _session.isRunning
+                                ? Icons.pause_rounded
+                                : Icons.play_arrow_rounded,
+                          ),
+                          label: Text(
+                            _session.isRunning ? 'Jeda' : 'Mulai fokus',
+                          ),
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(52),
+                          ),
                         ),
                       ),
-                    ),
-                    const SizedBox(height: AppSpacing.sm),
-                    TextButton.icon(
-                      onPressed: _close,
-                      icon: const Icon(Icons.check_rounded),
-                      label: const Text('Selesaikan dan simpan waktu'),
-                    ),
-                  ],
+                      const SizedBox(height: AppSpacing.sm),
+                      TextButton.icon(
+                        onPressed: _close,
+                        icon: const Icon(Icons.check_rounded),
+                        label: const Text('Selesaikan dan simpan waktu'),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            const SizedBox(height: AppSpacing.xl),
-            Container(
-              padding: const EdgeInsets.all(AppSpacing.lg),
-              decoration: BoxDecoration(
-                color: AppColors.primarySoft,
-                borderRadius: BorderRadius.circular(AppSpacing.smallRadius),
-              ),
-              child: Row(
+                const SizedBox(height: AppSpacing.xl),
+                Container(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  decoration: BoxDecoration(
+                    color: AppColors.primarySoft,
+                    borderRadius: BorderRadius.circular(AppSpacing.smallRadius),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(
+                        Icons.timer_outlined,
+                        color: AppColors.primary,
+                      ),
+                      const SizedBox(width: AppSpacing.md),
+                      Expanded(
+                        child: Text(
+                          'Tercatat '
+                          '${_formatDuration(Duration(seconds: totalFocusSeconds))}'
+                          ' dalam ${_session.focusLogs.length} sesi fokus.',
+                          style: AppTextStyles.body,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class MiniFocusTimer extends StatefulWidget {
+  const MiniFocusTimer({
+    super.key,
+    required this.session,
+    required this.onOpen,
+    required this.onFinish,
+  });
+
+  final FocusTimerSession session;
+  final VoidCallback onOpen;
+  final VoidCallback onFinish;
+
+  @override
+  State<MiniFocusTimer> createState() => _MiniFocusTimerState();
+}
+
+class _MiniFocusTimerState extends State<MiniFocusTimer> {
+  bool _showActions = false;
+
+  String _formatDuration(Duration duration) {
+    final minutes = duration.inMinutes.toString().padLeft(2, '0');
+    final seconds = (duration.inSeconds % 60).toString().padLeft(2, '0');
+    return '$minutes:$seconds';
+  }
+
+  Widget _actionButton({
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback onPressed,
+    Color color = AppColors.primary,
+  }) {
+    return Opacity(
+      opacity: 0.75,
+      child: Material(
+        color: color,
+        shape: const CircleBorder(),
+        elevation: 3,
+        child: SizedBox(
+          width: 48,
+          height: 48,
+          child: IconButton(
+            tooltip: tooltip,
+            onPressed: onPressed,
+            color: Colors.white,
+            iconSize: 22,
+            icon: Icon(icon),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: widget.session,
+      builder: (context, _) {
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (_showActions) ...[
+              Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.timer_outlined, color: AppColors.primary),
-                  const SizedBox(width: AppSpacing.md),
-                  Expanded(
-                    child: Text(
-                      'Tercatat ${_formatDuration(Duration(seconds: totalFocusSeconds))}'
-                      ' dalam ${_focusLogs.length} sesi fokus.',
-                      style: AppTextStyles.body,
-                    ),
+                  _actionButton(
+                    tooltip: widget.session.isRunning
+                        ? 'Jeda timer'
+                        : 'Lanjutkan timer',
+                    icon: widget.session.isRunning
+                        ? Icons.pause_rounded
+                        : Icons.play_arrow_rounded,
+                    onPressed: widget.session.toggleTimer,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  _actionButton(
+                    tooltip: 'Reset timer',
+                    icon: Icons.restart_alt_rounded,
+                    onPressed: widget.session.reset,
+                  ),
+                  const SizedBox(width: AppSpacing.sm),
+                  _actionButton(
+                    tooltip: 'Selesaikan timer',
+                    icon: Icons.check_rounded,
+                    color: AppColors.success,
+                    onPressed: widget.onFinish,
                   ),
                 ],
               ),
+              const SizedBox(height: AppSpacing.sm),
+            ],
+            Material(
+              color: AppColors.primary,
+              shape: const CircleBorder(),
+              elevation: 6,
+              child: InkWell(
+                key: const ValueKey('mini-focus-timer'),
+                customBorder: const CircleBorder(),
+                onTap: () {
+                  if (_showActions) {
+                    widget.onOpen();
+                  } else {
+                    setState(() => _showActions = true);
+                  }
+                },
+                child: SizedBox(
+                  width: 76,
+                  height: 76,
+                  child: Center(
+                    child: Text(
+                      _formatDuration(widget.session.remaining),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                      semanticsLabel:
+                          'Timer ${_formatDuration(widget.session.remaining)}',
+                    ),
+                  ),
+                ),
+              ),
             ),
           ],
-        ),
-      ),
+        );
+      },
     );
   }
 }

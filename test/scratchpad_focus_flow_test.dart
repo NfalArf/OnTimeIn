@@ -159,20 +159,46 @@ void main() {
     expect(find.text('Mulai fokus'), findsOneWidget);
 
     await tester.tap(find.text('Mulai fokus'));
-    await tester.pump();
-    await tester.tap(find.byTooltip('Minimalkan timer'));
     await tester.pump(const Duration(seconds: 2));
+
     expect(find.text('24:58'), findsOneWidget);
-    expect(find.byTooltip('Perbesar timer'), findsOneWidget);
-    await tester.tap(find.byTooltip('Perbesar timer'));
+    await tester.tap(find.byTooltip('Minimalkan timer'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('mini-focus-timer')), findsOneWidget);
+    final remainingBeforeNavigation = _miniTimerSeconds(tester);
+
+    await tester.tap(find.text('Mata Kuliah').last);
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 2));
+    expect(_miniTimerSeconds(tester), lessThan(remainingBeforeNavigation));
+
+    await tester.tap(find.byKey(const ValueKey('mini-focus-timer')));
     await tester.pump();
-
-    final finishButton = find.text('Selesaikan dan simpan waktu');
-    await tester.ensureVisible(finishButton);
+    expect(find.byTooltip('Jeda timer'), findsOneWidget);
+    await tester.tap(find.byTooltip('Reset timer'));
+    await tester.pump();
+    expect(find.text('25:00'), findsOneWidget);
+    await tester.tap(find.byTooltip('Lanjutkan timer'));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.tap(find.byTooltip('Selesaikan timer'));
     await tester.pumpAndSettle();
-    await tester.tap(finishButton);
-    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('mini-focus-timer')), findsNothing);
 
+    await tester.tap(find.text('Focus').last);
+    await tester.pumpAndSettle();
     expect(find.text('2 detik tercatat'), findsOneWidget);
   });
+}
+
+int _miniTimerSeconds(WidgetTester tester) {
+  final timerText = tester
+      .widget<Text>(
+        find.descendant(
+          of: find.byKey(const ValueKey('mini-focus-timer')),
+          matching: find.byType(Text),
+        ),
+      )
+      .data!;
+  final parts = timerText.split(':');
+  return int.parse(parts[0]) * 60 + int.parse(parts[1]);
 }

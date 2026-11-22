@@ -53,6 +53,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   bool _isLoading = false;
   String? _errorMessage;
+  FocusTimerSession? _activeFocusSession;
 
   List<String> get _courseNames => {
     ..._courseRepository.getCourses().map((course) => course.name),
@@ -69,6 +70,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _activeFocusSession?.dispose();
     super.dispose();
   }
 
@@ -258,17 +260,66 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _startFocus(Task task) async {
+    final activeSession = _activeFocusSession;
+    if (activeSession != null) {
+      if (activeSession.task.id != task.id) {
+        _showMessage('Selesaikan timer yang sedang berjalan terlebih dahulu.');
+        return;
+      }
+      await _openFocusTimer(activeSession);
+      return;
+    }
+
+    final session = FocusTimerSession(task);
+    setState(() => _activeFocusSession = session);
+    await _openFocusTimer(session);
+  }
+
+  Future<void> _openFocusTimer(FocusTimerSession session) async {
     final updatedTask = await Navigator.push<Task>(
       context,
-      MaterialPageRoute<Task>(builder: (_) => FocusTimerScreen(task: task)),
+      MaterialPageRoute<Task>(
+        builder: (_) => FocusTimerScreen(task: session.task, session: session),
+      ),
     );
-    if (!mounted || updatedTask == null) return;
+    if (!mounted) {
+      session.dispose();
+      return;
+    }
+    if (updatedTask == null) return;
 
     try {
-      await _replaceTask(task, updatedTask);
+      await _saveFocusSession(session, updatedTask);
     } on Exception catch (error) {
       if (mounted) _showMessage('Gagal menyimpan waktu fokus: $error');
     }
+  }
+
+  Future<void> _finishMiniFocus(FocusTimerSession session) async {
+    if (!identical(_activeFocusSession, session)) return;
+    try {
+      await _saveFocusSession(session, session.finish());
+    } on Exception catch (error) {
+      if (mounted) _showMessage('Gagal menyimpan waktu fokus: $error');
+    }
+  }
+
+  Future<void> _saveFocusSession(
+    FocusTimerSession session,
+    Task updatedTask,
+  ) async {
+    if (identical(_activeFocusSession, session)) {
+      setState(() => _activeFocusSession = null);
+    }
+    session.dispose();
+
+    final taskIndex = _tasks.indexWhere((task) => task.id == session.task.id);
+    if (taskIndex == -1) return;
+    final currentTask = _tasks[taskIndex];
+    await _replaceTask(
+      currentTask,
+      currentTask.copyWith(focusLogs: updatedTask.focusLogs),
+    );
   }
 
   void _showMessage(String message) {
@@ -433,20 +484,35 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     return Scaffold(
       backgroundColor: AppColors.canvas,
       body: SafeArea(
-        child: IndexedStack(
-          index: _selectedIndex,
-
+        child: Stack(
           children: [
-            _buildHomeContent(),
-            const _PlaceholderTab(label: 'Tasks'),
-            _buildFocusContent(),
-            CoursesScreen(
-              repository: _courseRepository,
-              tasks: _tasks,
-              onCourseRenamed: _renameCourseOnTasks,
+            Positioned.fill(
+              child: IndexedStack(
+                index: _selectedIndex,
+                children: [
+                  _buildHomeContent(),
+                  const _PlaceholderTab(label: 'Tasks'),
+                  _buildFocusContent(),
+                  CoursesScreen(
+                    repository: _courseRepository,
+                    tasks: _tasks,
+                    onCourseRenamed: _renameCourseOnTasks,
+                  ),
+                  GroupScreen(tasks: _tasks),
+                  const _PlaceholderTab(label: 'Profile'),
+                ],
+              ),
             ),
-            GroupScreen(tasks: _tasks),
-            const _PlaceholderTab(label: 'Profile'),
+            if (_activeFocusSession case final session?)
+              Positioned(
+                left: AppSpacing.lg,
+                bottom: AppSpacing.lg,
+                child: MiniFocusTimer(
+                  session: session,
+                  onOpen: () => _openFocusTimer(session),
+                  onFinish: () => _finishMiniFocus(session),
+                ),
+              ),
           ],
         ),
       ),
