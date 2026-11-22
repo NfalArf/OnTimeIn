@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/task.dart';
 import '../theme/app_colors.dart';
@@ -62,6 +64,37 @@ class TaskCard extends StatelessWidget {
           AppColors.primary,
         );
     }
+  }
+
+  Future<void> _openReferenceUrl(BuildContext context, String url) async {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null ||
+        !uri.hasAuthority ||
+        !{'http', 'https'}.contains(uri.scheme) ||
+        uri.host.isEmpty) {
+      _showLinkError(messenger, 'Tautan tidak valid.');
+      return;
+    }
+
+    try {
+      final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+      if (!opened) {
+        _showLinkError(messenger, 'Tautan tidak dapat dibuka.');
+      }
+    } on PlatformException catch (error) {
+      _showLinkError(
+        messenger,
+        'Tautan tidak dapat dibuka: ${error.message ?? error.code}',
+      );
+    } on MissingPluginException {
+      _showLinkError(messenger, 'Fitur membuka tautan tidak tersedia.');
+    }
+  }
+
+  void _showLinkError(ScaffoldMessengerState? messenger, String message) {
+    if (messenger == null || !messenger.mounted) return;
+    messenger.showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override
@@ -199,9 +232,13 @@ class TaskCard extends StatelessWidget {
                                     if (scratchpad.referenceUrl
                                         .trim()
                                         .isNotEmpty)
-                                      const _ScratchpadDetail(
+                                      _ScratchpadDetail(
                                         icon: Icons.link_rounded,
                                         label: 'Tautan',
+                                        onTap: () => _openReferenceUrl(
+                                          context,
+                                          scratchpad.referenceUrl,
+                                        ),
                                       ),
                                     if (scratchpad.strokes.isNotEmpty)
                                       _ScratchpadDetail(
@@ -300,14 +337,19 @@ class TaskCard extends StatelessWidget {
 }
 
 class _ScratchpadDetail extends StatelessWidget {
-  const _ScratchpadDetail({required this.icon, required this.label});
+  const _ScratchpadDetail({
+    required this.icon,
+    required this.label,
+    this.onTap,
+  });
 
   final IconData icon;
   final String label;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
+    final content = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(icon, size: 14, color: AppColors.primary),
@@ -317,6 +359,20 @@ class _ScratchpadDetail extends StatelessWidget {
           style: AppTextStyles.caption.copyWith(color: AppColors.primary),
         ),
       ],
+    );
+
+    if (onTap == null) return content;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppSpacing.smallRadius),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.xs,
+          vertical: 2,
+        ),
+        child: content,
+      ),
     );
   }
 }

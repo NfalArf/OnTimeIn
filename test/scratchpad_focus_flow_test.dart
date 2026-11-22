@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nama_project/main.dart';
 import 'package:nama_project/widgets/scratchpad_sketch.dart';
@@ -32,6 +33,22 @@ void main() {
   testWidgets('scratchpad saved from home appears on its task card', (
     WidgetTester tester,
   ) async {
+    const urlLauncherChannel = MethodChannel('plugins.flutter.io/url_launcher');
+    final urlLauncherCalls = <MethodCall>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      urlLauncherChannel,
+      (call) async {
+        urlLauncherCalls.add(call);
+        return true;
+      },
+    );
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        urlLauncherChannel,
+        null,
+      ),
+    );
+
     final appData = await _signIn(tester);
     addTearDown(appData.dispose);
 
@@ -79,6 +96,14 @@ void main() {
     expect(find.text('Edit Scratchpad'), findsOneWidget);
     expect(find.text('Referensi'), findsOneWidget);
     expect(find.text('Tautan'), findsOneWidget);
+    await tester.tap(find.text('Tautan'));
+    await tester.pumpAndSettle();
+    expect(urlLauncherCalls, hasLength(1));
+    expect(urlLauncherCalls.single.method, 'launch');
+    expect(
+      (urlLauncherCalls.single.arguments as Map<Object?, Object?>)['url'],
+      'https://example.com/referensi',
+    );
     expect(find.byType(ScratchpadSketch), findsOneWidget);
     expect(
       tester
