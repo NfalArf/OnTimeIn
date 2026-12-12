@@ -1,9 +1,11 @@
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../services/task_attachment_service.dart';
+import '../models/course.dart';
 import '../models/task.dart';
+import '../services/task_attachment_service.dart';
 import '../utils/validators.dart';
 import '../widgets/task_attachment_image.dart';
 
@@ -11,11 +13,11 @@ class AddTaskScreen extends StatefulWidget {
   const AddTaskScreen({
     super.key,
     this.initialTask,
-    this.courseNames = const [],
+    this.courses = const [],
   });
 
   final Task? initialTask;
-  final List<String> courseNames;
+  final List<Course> courses;
 
   @override
   State<AddTaskScreen> createState() => _AddTaskScreenState();
@@ -24,7 +26,8 @@ class AddTaskScreen extends StatefulWidget {
 class _AddTaskScreenState extends State<AddTaskScreen> {
   final _formKey = GlobalKey<FormState>();
   final _titleController = TextEditingController();
-  String? _course;
+
+  Course? _selectedCourse;
   DateTime? _deadline;
   XFile? _pendingPhoto;
   bool _removePhoto = false;
@@ -39,10 +42,19 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
 
     if (task != null) {
       _titleController.text = task.title;
-      _course = task.course;
       _deadline = task.deadline;
-    } else if (widget.courseNames.isNotEmpty) {
-      _course = widget.courseNames.first;
+
+      // Cari berdasarkan ID terlebih dahulu.
+      // Jika tugas lama belum memiliki courseId, gunakan nama.
+      for (final course in widget.courses) {
+        if (course.id == task.courseId ||
+            (task.courseId == null && course.name == task.course)) {
+          _selectedCourse = course;
+          break;
+        }
+      }
+    } else if (widget.courses.isNotEmpty) {
+      _selectedCourse = widget.courses.first;
     }
   }
 
@@ -78,13 +90,16 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
   Future<void> _capturePhoto() async {
     try {
       final photo = await TaskAttachmentService.capturePhoto();
+
       if (!mounted || photo == null) return;
+
       setState(() {
         _pendingPhoto = photo;
         _removePhoto = false;
       });
     } on PlatformException catch (error) {
       if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -96,14 +111,24 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
       );
     } on Exception catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal mengambil foto: $error')));
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal mengambil foto: $error')),
+      );
     }
   }
 
   Future<void> _saveTask() async {
     if (!_formKey.currentState!.validate()) return;
+
+    if (_selectedCourse == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Silakan pilih mata kuliah yang valid.'),
+        ),
+      );
+      return;
+    }
 
     if (_deadline == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -115,6 +140,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
     }
 
     String? attachmentPath = widget.initialTask?.attachmentPath;
+
     try {
       if (_pendingPhoto case final photo?) {
         attachmentPath = await TaskAttachmentService.savePhoto(photo);
@@ -122,38 +148,44 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
         attachmentPath = null;
       }
     } on Exception catch (error) {
-      if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Gagal menyimpan foto: $error')));
-      }
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal menyimpan foto: $error')),
+      );
       return;
     }
 
-    final task =
-        (widget.initialTask ??
-                Task(
-                  title: _titleController.text.trim(),
-                  course: _course!,
-                  deadline: _deadline!,
-                  priority: TaskPriority.normal,
-                ))
-            .copyWith(
+    final selectedCourse = _selectedCourse!;
+
+    final task = (widget.initialTask ??
+            Task(
               title: _titleController.text.trim(),
-              course: _course!,
+              course: selectedCourse.name,
+              courseId: selectedCourse.id,
               deadline: _deadline!,
-              attachmentPath: attachmentPath,
-              clearAttachment: attachmentPath == null,
-            );
+              priority: TaskPriority.normal,
+            ))
+        .copyWith(
+          title: _titleController.text.trim(),
+          course: selectedCourse.name,
+          courseId: selectedCourse.id,
+          deadline: _deadline!,
+          attachmentPath: attachmentPath,
+          clearAttachment: attachmentPath == null,
+        );
 
     if (!mounted) return;
+
     Navigator.pop(context, task);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(_isEditing ? 'Edit Task' : 'Tambah Task')),
+      appBar: AppBar(
+        title: Text(_isEditing ? 'Edit Task' : 'Tambah Task'),
+      ),
       body: Form(
         key: _formKey,
         child: ListView(
@@ -169,27 +201,32 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                   Validators.minLength(value, 3, fieldName: 'Nama tugas'),
             ),
             const SizedBox(height: 16),
+
             DropdownButtonFormField<String>(
-              initialValue: _course,
+              initialValue: _selectedCourse?.id,
               decoration: const InputDecoration(
                 labelText: 'Mata kuliah',
                 border: OutlineInputBorder(),
               ),
-              items:
-                  {
-                    ...widget.courseNames,
-                    if (widget.initialTask case final task?) task.course,
-                  }.map((name) {
-                    return DropdownMenuItem<String>(
-                      value: name,
-                      child: Text(name),
-                    );
-                  }).toList(),
+              items: widget.courses.map((course) {
+                return DropdownMenuItem<String>(
+                  value: course.id,
+                  child: Text(course.name),
+                );
+              }).toList(),
               validator: (value) =>
                   Validators.required(value, fieldName: 'Mata kuliah'),
-              onChanged: (value) => setState(() => _course = value),
+              onChanged: (value) {
+                setState(() {
+                  _selectedCourse = widget.courses
+                      .where((course) => course.id == value)
+                      .firstOrNull;
+                });
+              },
             ),
+
             const SizedBox(height: 16),
+
             OutlinedButton.icon(
               onPressed: _selectDeadline,
               icon: const Icon(Icons.calendar_month),
@@ -197,18 +234,22 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                 _deadline == null
                     ? 'Pilih deadline'
                     : '${_deadline!.day.toString().padLeft(2, '0')}/'
-                          '${_deadline!.month.toString().padLeft(2, '0')}/'
-                          '${_deadline!.year}',
+                        '${_deadline!.month.toString().padLeft(2, '0')}/'
+                        '${_deadline!.year}',
               ),
             ),
+
             const SizedBox(height: 16),
+
             OutlinedButton.icon(
               onPressed: _capturePhoto,
               icon: const Icon(Icons.camera_alt_outlined),
               label: const Text('Ambil foto soal'),
             ),
+
             if (_pendingPhoto != null ||
-                (!_removePhoto && widget.initialTask?.attachmentPath != null))
+                (!_removePhoto &&
+                    widget.initialTask?.attachmentPath != null))
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: Column(
@@ -227,21 +268,29 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
                       ),
                     ),
                     TextButton.icon(
-                      onPressed: () => setState(() {
-                        _pendingPhoto = null;
-                        _removePhoto = true;
-                      }),
+                      onPressed: () {
+                        setState(() {
+                          _pendingPhoto = null;
+                          _removePhoto = true;
+                        });
+                      },
                       icon: const Icon(Icons.delete_outline),
                       label: const Text('Hapus foto'),
                     ),
                   ],
                 ),
               ),
+
             const SizedBox(height: 24),
+
             FilledButton.icon(
-              onPressed: _saveTask,
-              icon: Icon(_isEditing ? Icons.save_as_outlined : Icons.save),
-              label: Text(_isEditing ? 'Simpan Perubahan' : 'Simpan Task'),
+              onPressed: widget.courses.isEmpty ? null : _saveTask,
+              icon: Icon(
+                _isEditing ? Icons.save_as_outlined : Icons.save,
+              ),
+              label: Text(
+                _isEditing ? 'Simpan Perubahan' : 'Simpan Task',
+              ),
             ),
           ],
         ),

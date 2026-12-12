@@ -1,5 +1,7 @@
+
 import 'package:flutter/material.dart';
 
+import '../models/course.dart';
 import '../models/task.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -17,6 +19,7 @@ class AllTasksScreen extends StatefulWidget {
     required this.onTaskTap,
     required this.onTaskDeleted,
     required this.courseNames,
+    required this.courses,
     required this.onAddTask,
     required this.isLoading,
     required this.errorMessage,
@@ -28,6 +31,7 @@ class AllTasksScreen extends StatefulWidget {
   final ValueChanged<Task> onTaskTap;
   final Future<void> Function(Task) onTaskDeleted;
   final List<String> courseNames;
+  final List<Course> courses;
   final Future<void> Function() onAddTask;
   final bool isLoading;
   final String? errorMessage;
@@ -45,6 +49,7 @@ class _AllTasksScreenState extends State<AllTasksScreen> {
   @override
   void didUpdateWidget(covariant AllTasksScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+
     if (_courseFilter.isNotEmpty &&
         !widget.courseNames.contains(_courseFilter)) {
       _courseFilter = '';
@@ -54,13 +59,19 @@ class _AllTasksScreenState extends State<AllTasksScreen> {
   Future<bool> _changeTask(Task oldTask, Task updatedTask) async {
     try {
       await widget.onTaskChanged(oldTask, updatedTask);
+
       if (mounted) setState(() {});
+
       return true;
     } on Exception catch (error) {
       if (!mounted) return false;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Gagal memperbarui task: $error')));
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Gagal memperbarui task: $error'),
+        ),
+      );
+
       return false;
     }
   }
@@ -69,8 +80,10 @@ class _AllTasksScreenState extends State<AllTasksScreen> {
     final updatedTask = await Navigator.push<Task>(
       context,
       MaterialPageRoute<Task>(
-        builder: (_) =>
-            AddTaskScreen(initialTask: task, courseNames: widget.courseNames),
+        builder: (_) => AddTaskScreen(
+          initialTask: task,
+          courses: widget.courses,
+        ),
       ),
     );
 
@@ -78,9 +91,11 @@ class _AllTasksScreenState extends State<AllTasksScreen> {
 
     if (!await _changeTask(task, updatedTask) || !context.mounted) return;
 
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Task berhasil diperbarui!')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Task berhasil diperbarui!'),
+      ),
+    );
   }
 
   @override
@@ -97,8 +112,12 @@ class _AllTasksScreenState extends State<AllTasksScreen> {
     );
 
     Widget buildTaskContent() {
-      if (widget.isLoading) return const LoadingView();
+      if (widget.isLoading) {
+        return const LoadingView();
+      }
+
       final errorMessage = widget.errorMessage;
+
       if (errorMessage != null) {
         return ErrorView(
           message: errorMessage,
@@ -107,6 +126,7 @@ class _AllTasksScreenState extends State<AllTasksScreen> {
           },
         );
       }
+
       if (orderedTasks.isEmpty) {
         return Center(
           child: Padding(
@@ -146,17 +166,24 @@ class _AllTasksScreenState extends State<AllTasksScreen> {
           ),
         );
       }
+
       return ListView.separated(
         padding: const EdgeInsets.all(AppSpacing.page),
         itemCount: orderedTasks.length,
-        separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.md),
+        separatorBuilder: (_, _) =>
+            const SizedBox(height: AppSpacing.md),
         itemBuilder: (context, index) {
           final task = orderedTasks[index];
+
           return TaskCard(
             task: task,
             onChanged: (value) {
               if (value == null) return;
-              _changeTask(task, task.copyWith(isCompleted: value));
+
+              _changeTask(
+                task,
+                task.copyWith(isCompleted: value),
+              );
             },
             onTap: () => widget.onTaskTap(task),
             onEdit: () => _editTask(context, task),
@@ -164,6 +191,7 @@ class _AllTasksScreenState extends State<AllTasksScreen> {
             showDeadlineStatus: true,
             onDelete: () async {
               await widget.onTaskDeleted(task);
+
               if (mounted) setState(() {});
             },
           );
@@ -211,12 +239,18 @@ class _AllTasksScreenState extends State<AllTasksScreen> {
                       ...widget.courseNames.map(
                         (name) => DropdownMenuItem(
                           value: name,
-                          child: Text(name, overflow: TextOverflow.ellipsis),
+                          child: Text(
+                            name,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ),
                     ],
-                    onChanged: (value) =>
-                        setState(() => _courseFilter = value ?? ''),
+                    onChanged: (value) {
+                      setState(() {
+                        _courseFilter = value ?? '';
+                      });
+                    },
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
@@ -229,12 +263,24 @@ class _AllTasksScreenState extends State<AllTasksScreen> {
                       border: OutlineInputBorder(),
                     ),
                     items: const [
-                      DropdownMenuItem(value: 0, child: Text('Semua')),
-                      DropdownMenuItem(value: 1, child: Text('Belum selesai')),
-                      DropdownMenuItem(value: 2, child: Text('Selesai')),
+                      DropdownMenuItem(
+                        value: 0,
+                        child: Text('Semua'),
+                      ),
+                      DropdownMenuItem(
+                        value: 1,
+                        child: Text('Belum selesai'),
+                      ),
+                      DropdownMenuItem(
+                        value: 2,
+                        child: Text('Selesai'),
+                      ),
                     ],
-                    onChanged: (value) =>
-                        setState(() => _statusFilter = value ?? 0),
+                    onChanged: (value) {
+                      setState(() {
+                        _statusFilter = value ?? 0;
+                      });
+                    },
                   ),
                 ),
               ],
@@ -266,7 +312,11 @@ class _AllTasksScreenState extends State<AllTasksScreen> {
                   ),
                 ),
               ],
-              onChanged: (value) => setState(() => _priorityFilter = value),
+              onChanged: (value) {
+                setState(() {
+                  _priorityFilter = value;
+                });
+              },
             ),
           ),
           Padding(
@@ -284,7 +334,9 @@ class _AllTasksScreenState extends State<AllTasksScreen> {
               ),
             ),
           ),
-          Expanded(child: buildTaskContent()),
+          Expanded(
+            child: buildTaskContent(),
+          ),
         ],
       ),
     );

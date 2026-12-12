@@ -75,6 +75,18 @@ class _InMemoryAppDataRepository implements AppDataRepository {
     _tasks.removeAt(index);
   }
 
+
+
+  @override
+  Future<Task> applyTaskMetadata(Task task) async => task;
+
+  @override
+  Future<void> saveTaskMetadata(Task task) async {}
+
+  @override
+  Future<void> deleteTaskMetadata(int id) async {}
+
+
   @override
   Future<void> addCourse(Course course) async {
     if (_courses.any((item) => item.id == course.id)) {

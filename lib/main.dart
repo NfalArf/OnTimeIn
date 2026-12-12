@@ -1,6 +1,7 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'screens/auth_gate.dart';
 
 import 'data/app_data_repository.dart';
 import 'firebase_options.dart';
@@ -66,12 +67,15 @@ class OnTimeInApp extends StatelessWidget {
           ),
         );
       },
-      initialRoute: AppRoutes.login,
-      onGenerateRoute: (settings) => AppRoutes.onGenerateRoute(
-        settings,
-        dataRepository: dataRepository,
-        reminderService: reminderService,
-      ),
+      home: AuthGate(
+  dataRepository: dataRepository,
+  reminderService: reminderService,
+),
+onGenerateRoute: (settings) => AppRoutes.onGenerateRoute(
+  settings,
+  dataRepository: dataRepository,
+  reminderService: reminderService,
+),
       onUnknownRoute: AppRoutes.onUnknownRoute,
     );
   }

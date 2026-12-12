@@ -1,3 +1,4 @@
+
 import 'focus_log.dart';
 import 'scratchpad.dart';
 import 'voice_note.dart';
@@ -11,6 +12,7 @@ class Task {
     required this.deadline,
     required this.priority,
     this.id = 0,
+    this.courseId,
     this.isCompleted = false,
     this.scratchpad,
     this.focusLogs = const [],
@@ -20,6 +22,7 @@ class Task {
   });
 
   final int id;
+  final String? courseId;
   final String title;
   final String course;
   final DateTime deadline;
@@ -31,17 +34,26 @@ class Task {
   final String note;
   final List<VoiceNote> voiceNotes;
 
+  // =====================================================
+  // LOCAL JSON
+  // =====================================================
+
   factory Task.fromJson(Map<String, dynamic> json) {
     final priorityName = json['priority'];
+
     final priority = TaskPriority.values.where(
       (value) => value.name == priorityName,
     );
+
     if (priority.isEmpty) {
-      throw FormatException('Prioritas tugas tidak dikenal: $priorityName');
+      throw FormatException(
+        'Prioritas tugas tidak dikenal: $priorityName',
+      );
     }
 
     return Task(
       id: json['id'] as int,
+      courseId: json['courseId'] as String?,
       title: json['title'] as String,
       course: json['course'] as String,
       deadline: DateTime.parse(json['deadline'] as String),
@@ -71,6 +83,7 @@ class Task {
 
   Map<String, Object?> toJson() => {
     'id': id,
+    'courseId': courseId,
     'title': title,
     'course': course,
     'deadline': deadline.toIso8601String(),
@@ -83,8 +96,44 @@ class Task {
     'voiceNotes': voiceNotes.map((voiceNote) => voiceNote.toJson()).toList(),
   };
 
+  // =====================================================
+  // BACKEND API JSON
+  // =====================================================
+
+  factory Task.fromApiJson(Map<String, dynamic> json) {
+    final priorityName = json['priority']?.toString() ?? 'normal';
+
+    final priority = TaskPriority.values.firstWhere(
+      (value) => value.name == priorityName,
+      orElse: () => TaskPriority.normal,
+    );
+
+    final completedValue = json['is_completed'] ?? json['isCompleted'];
+
+    return Task(
+      id: (json['id'] as num).toInt(),
+      courseId: json['course_id']?.toString() ??
+          json['courseId']?.toString(),
+      title: json['title'] as String,
+      course: json['course'] as String,
+      deadline: DateTime.parse(
+        json['deadline'] as String,
+      ).toLocal(),
+      priority: priority,
+      isCompleted: completedValue == true ||
+          completedValue == 1 ||
+          completedValue == '1',
+      note: json['note'] as String? ?? '',
+    );
+  }
+
+  // =====================================================
+  // COPY WITH
+  // =====================================================
+
   Task copyWith({
     int? id,
+    String? courseId,
     String? title,
     String? course,
     DateTime? deadline,
@@ -100,6 +149,7 @@ class Task {
   }) {
     return Task(
       id: id ?? this.id,
+      courseId: courseId ?? this.courseId,
       title: title ?? this.title,
       course: course ?? this.course,
       deadline: deadline ?? this.deadline,

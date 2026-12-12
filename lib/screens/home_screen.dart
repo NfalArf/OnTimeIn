@@ -90,71 +90,95 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> _loadTasks() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+  
+Future<void> _loadTasks() async {
+  setState(() {
+    _isLoading = true;
+    _errorMessage = null;
+  });
 
-    try {
-      final tasks = await _repository.fetchTasks();
+  try {
+    // Inisialisasi dan ambil mata kuliah dari backend.
+    await _courseRepository.initialize();
 
-      if (!mounted) return;
-
-      setState(() {
-        _tasks = List<Task>.of(tasks);
-        _tasks.sort((a, b) => a.deadline.compareTo(b.deadline));
-      });
-      unawaited(_syncHomeWidget());
-      await _refreshReminders();
-      if (mounted && !_reminderService.notificationsEnabled && !kIsWeb) {
-        _showMessage('Izin notifikasi belum diberikan.');
-      }
-    } catch (error) {
-      if (!mounted) return;
-
-      setState(() {
-        _errorMessage = error.toString().replaceFirst('Exception: ', '');
-      });
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
-    }
-  }
-
-  Future<void> _addTask() async {
-    final newTask = await Navigator.push<Task>(
-      context,
-      MaterialPageRoute<Task>(
-        builder: (_) => AddTaskScreen(courseNames: _courseNames),
-      ),
-    );
-
-    if (!mounted || newTask == null) return;
-
-    late Task taskWithId;
-    try {
-      taskWithId = await _repository.addTask(newTask);
-    } on Exception catch (error) {
-      if (mounted) _showMessage('Gagal menyimpan tugas: $error');
-      return;
-    }
+    // Ambil daftar tugas.
+    final tasks = await _repository.fetchTasks();
 
     if (!mounted) return;
+
     setState(() {
-      _tasks.add(taskWithId);
+      _tasks = List<Task>.of(tasks);
       _tasks.sort((a, b) => a.deadline.compareTo(b.deadline));
     });
+
     unawaited(_syncHomeWidget());
+
     await _refreshReminders();
 
+    if (mounted && !_reminderService.notificationsEnabled && !kIsWeb) {
+      _showMessage('Izin notifikasi belum diberikan.');
+    }
+  } catch (error) {
     if (!mounted) return;
 
-    _showMessage('Task berhasil ditambahkan!');
+    setState(() {
+      _errorMessage = error.toString().replaceFirst('Exception: ', '');
+    });
+  } finally {
+    if (mounted) {
+      setState(() {
+        _isLoading = false;
+      });
+    }
   }
+}
+
+
+  
+Future<void> _addTask() async {
+  final courses = _courseRepository.getCourses();
+
+  if (courses.isEmpty) {
+    _showMessage('Tambahkan mata kuliah terlebih dahulu.');
+    return;
+  }
+
+  final newTask = await Navigator.push<Task>(
+    context,
+    MaterialPageRoute<Task>(
+      builder: (_) => AddTaskScreen(
+        courses: courses,
+      ),
+    ),
+  );
+
+  if (!mounted || newTask == null) return;
+
+  late Task taskWithId;
+
+  try {
+    taskWithId = await _repository.addTask(newTask);
+  } on Exception catch (error) {
+    if (mounted) _showMessage('Gagal menyimpan tugas: $error');
+    return;
+  }
+
+  if (!mounted) return;
+
+  setState(() {
+    _tasks.add(taskWithId);
+    _tasks.sort((a, b) => a.deadline.compareTo(b.deadline));
+  });
+
+  unawaited(_syncHomeWidget());
+  await _refreshReminders();
+
+  if (!mounted) return;
+
+  _showMessage('Task berhasil ditambahkan!');
+}
+
+
 
   Future<void> _toggleTask(Task task, bool? value) async {
     if (value == null) return;
@@ -274,28 +298,35 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _editTask(Task task) async {
-    final updatedTask = await Navigator.push<Task>(
-      context,
-      MaterialPageRoute<Task>(
-        builder: (_) =>
-            AddTaskScreen(initialTask: task, courseNames: _courseNames),
+ 
+Future<void> _editTask(Task task) async {
+  final updatedTask = await Navigator.push<Task>(
+    context,
+    MaterialPageRoute<Task>(
+      builder: (_) => AddTaskScreen(
+        initialTask: task,
+        courses: _courseRepository.getCourses(),
       ),
+    ),
+  );
+
+  if (!mounted || updatedTask == null) return;
+
+  try {
+    await _updateTask(
+      updatedTask.copyWith(id: task.id),
+      previousTask: task,
     );
-
-    if (!mounted || updatedTask == null) return;
-
-    try {
-      await _updateTask(updatedTask.copyWith(id: task.id), previousTask: task);
-    } on Exception catch (error) {
-      if (mounted) _showMessage('Gagal memperbarui tugas: $error');
-      return;
-    }
-
-    if (!mounted) return;
-
-    _showMessage('Task berhasil diperbarui!');
+  } on Exception catch (error) {
+    if (mounted) _showMessage('Gagal memperbarui tugas: $error');
+    return;
   }
+
+  if (!mounted) return;
+
+  _showMessage('Task berhasil diperbarui!');
+}
+
 
   Future<void> _deleteTask(Task task) async {
     final confirmed = await showDialog<bool>(
@@ -419,22 +450,25 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
           children: [
             _buildHomeContent(),
-            AllTasksScreen(
-              tasks: _tasks,
-              courseNames: _courseNames,
-              onAddTask: _addTask,
-              isLoading: _isLoading,
-              errorMessage: _errorMessage,
-              onRetry: _loadTasks,
-              onTaskChanged: (oldTask, updatedTask) async {
-                await _updateTask(
-                  updatedTask.copyWith(id: oldTask.id),
-                  previousTask: oldTask,
-                );
-              },
-              onTaskTap: _openTaskDetail,
-              onTaskDeleted: _deleteTask,
-            ),
+            
+AllTasksScreen(
+  tasks: _tasks,
+  courseNames: _courseNames,
+  courses: _courseRepository.getCourses(),
+  onAddTask: _addTask,
+  isLoading: _isLoading,
+  errorMessage: _errorMessage,
+  onRetry: _loadTasks,
+  onTaskChanged: (oldTask, updatedTask) async {
+    await _updateTask(
+      updatedTask.copyWith(id: oldTask.id),
+      previousTask: oldTask,
+    );
+  },
+  onTaskTap: _openTaskDetail,
+  onTaskDeleted: _deleteTask,
+),
+
             _buildFocusContent(),
             CoursesScreen(
               repository: _courseRepository,
