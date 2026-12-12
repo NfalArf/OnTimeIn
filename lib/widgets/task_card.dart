@@ -213,12 +213,22 @@ class TaskCard extends StatelessWidget {
                               ],
                               if (scratchpad.strokes.isNotEmpty) ...[
                                 const SizedBox(height: AppSpacing.sm),
-                                ScratchpadSketch(
-                                  strokes: scratchpad.strokes,
-                                  strokeColors: scratchpad.strokeColors,
-                                  strokeWidths: scratchpad.strokeWidths,
-                                  width: double.infinity,
-                                  height: 88,
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: SizedBox(
+                                    width: 112,
+                                    height: 160,
+                                    child: ScratchpadSketch(
+                                      key: const ValueKey(
+                                        'task-card-scratchpad-preview',
+                                      ),
+                                      strokes: scratchpad.strokes,
+                                      strokeColors: scratchpad.strokeColors,
+                                      strokeWidths: scratchpad.strokeWidths,
+                                      width: double.infinity,
+                                      height: double.infinity,
+                                    ),
+                                  ),
                                 ),
                               ],
                               if (scratchpad.reference.trim().isNotEmpty ||

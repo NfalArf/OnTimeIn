@@ -15,13 +15,17 @@ class FocusTimerSession extends ChangeNotifier {
 
   static const _focusDuration = Duration(minutes: 25);
   static const _breakDuration = Duration(minutes: 5);
+  static const _longBreakDuration = Duration(minutes: 15);
+  static const _pomodorosPerCycle = 4;
 
   final Task task;
   final List<FocusLog> focusLogs;
   Duration remaining;
   Timer? _timer;
   bool isFocusPeriod = true;
+  bool isLongBreak = false;
   bool isRunning = false;
+  int completedFocusSessions = 0;
   int _elapsedFocusSeconds = 0;
 
   void toggleTimer() {
@@ -37,14 +41,18 @@ class FocusTimerSession extends ChangeNotifier {
       remaining -= const Duration(seconds: 1);
       if (isFocusPeriod) _elapsedFocusSeconds++;
 
-      if (remaining == Duration.zero) {
+      if (remaining <= Duration.zero) {
         if (isFocusPeriod) {
           _recordFocusLog(_elapsedFocusSeconds);
           _elapsedFocusSeconds = 0;
+          completedFocusSessions++;
           isFocusPeriod = false;
-          remaining = _breakDuration;
+          isLongBreak = completedFocusSessions % _pomodorosPerCycle == 0;
+          remaining = isLongBreak ? _longBreakDuration : _breakDuration;
         } else {
+          if (isLongBreak) completedFocusSessions = 0;
           isFocusPeriod = true;
+          isLongBreak = false;
           remaining = _focusDuration;
         }
       }
@@ -58,6 +66,8 @@ class FocusTimerSession extends ChangeNotifier {
     _timer?.cancel();
     isRunning = false;
     isFocusPeriod = true;
+    isLongBreak = false;
+    completedFocusSessions = 0;
     remaining = _focusDuration;
     _elapsedFocusSeconds = 0;
     notifyListeners();
@@ -121,6 +131,26 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
     return '$minutes:$seconds';
   }
 
+  String _phaseTitle(FocusTimerSession session) {
+    if (session.isFocusPeriod) return 'Waktu fokus';
+    if (session.isLongBreak) return 'Istirahat panjang';
+    return 'Waktu istirahat';
+  }
+
+  String _phaseDescription(FocusTimerSession session) {
+    if (session.isFocusPeriod) return 'Satu sesi fokus berlangsung 25 menit.';
+    if (session.isLongBreak) {
+      return 'Siklus 4 Pomodoro selesai. Istirahat panjang selama 15 menit.';
+    }
+    return 'Istirahat sejenak selama 5 menit.';
+  }
+
+  String _startButtonLabel(FocusTimerSession session) {
+    if (session.isRunning) return 'Jeda';
+    if (session.isFocusPeriod) return 'Mulai fokus';
+    return 'Mulai istirahat';
+  }
+
   @override
   Widget build(BuildContext context) {
     return PopScope<Task>(
@@ -171,11 +201,32 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
                         color: AppColors.primary,
                       ),
                       const SizedBox(height: AppSpacing.md),
+                      Text(_phaseTitle(session), style: AppTextStyles.title),
+                      const SizedBox(height: AppSpacing.sm),
                       Text(
                         session.isFocusPeriod
-                            ? 'Waktu fokus'
-                            : 'Waktu istirahat',
-                        style: AppTextStyles.title,
+                            ? 'Pomodoro ${session.completedFocusSessions + 1} dari 4'
+                            : '${session.completedFocusSessions} dari 4 Pomodoro selesai',
+                        style: AppTextStyles.caption,
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: List.generate(
+                          4,
+                          (index) => Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: AppSpacing.xs,
+                            ),
+                            child: Icon(
+                              index < session.completedFocusSessions
+                                  ? Icons.check_circle_rounded
+                                  : Icons.circle_outlined,
+                              color: AppColors.primary,
+                              size: 20,
+                            ),
+                          ),
+                        ),
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       Text(
@@ -187,9 +238,7 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
                       ),
                       const SizedBox(height: AppSpacing.lg),
                       Text(
-                        session.isFocusPeriod
-                            ? 'Satu sesi fokus berlangsung 25 menit.'
-                            : 'Istirahat sejenak selama 5 menit.',
+                        _phaseDescription(session),
                         textAlign: TextAlign.center,
                         style: AppTextStyles.caption,
                       ),
@@ -203,9 +252,7 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
                                 ? Icons.pause_rounded
                                 : Icons.play_arrow_rounded,
                           ),
-                          label: Text(
-                            session.isRunning ? 'Jeda' : 'Mulai fokus',
-                          ),
+                          label: Text(_startButtonLabel(session)),
                           style: FilledButton.styleFrom(
                             minimumSize: const Size.fromHeight(52),
                           ),

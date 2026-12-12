@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nama_project/main.dart';
 import 'package:nama_project/models/task.dart';
 import 'package:nama_project/screens/detail_screen.dart';
+import 'package:nama_project/screens/focus_timer_screen.dart';
 import 'package:nama_project/widgets/scratchpad_sketch.dart';
 import 'package:nama_project/widgets/task_card.dart';
 
@@ -77,11 +78,23 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('add-free-sketch')));
     await tester.pumpAndSettle();
     final sketchCanvas = find.byKey(const ValueKey('free-sketch-canvas'));
-    expect(tester.getSize(sketchCanvas).height, greaterThan(250));
-    expect(tester.getSize(sketchCanvas).width, greaterThan(100));
+    final sketchCanvasSize = tester.getSize(sketchCanvas);
+    expect(sketchCanvasSize.height, greaterThan(250));
+    expect(sketchCanvasSize.height, greaterThan(sketchCanvasSize.width));
+    expect(sketchCanvasSize.width, greaterThan(100));
     await tester.dragFrom(tester.getCenter(sketchCanvas), const Offset(70, 0));
-    await tester.tap(find.byTooltip('Warna Merah'));
-    await tester.tap(find.byKey(const ValueKey('brush-size-8')));
+    await tester.tap(find.byKey(const ValueKey('open-color-picker')));
+    await tester.pumpAndSettle();
+    final redSwatch = find.byTooltip('Warna Merah');
+    await tester.ensureVisible(redSwatch);
+    await tester.tap(redSwatch);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('open-brush-size-picker')));
+    await tester.pumpAndSettle();
+    final brushSize8 = find.byKey(const ValueKey('brush-size-8'));
+    await tester.ensureVisible(brushSize8);
+    await tester.tap(brushSize8);
+    await tester.pumpAndSettle();
     await tester.dragFrom(
       tester.getTopLeft(sketchCanvas) + const Offset(60, 120),
       const Offset(70, 30),
@@ -106,6 +119,12 @@ void main() {
     expect(find.text('Scratchpad berhasil disimpan'), findsOneWidget);
     expect(find.text('Rancang struktur laporan'), findsOneWidget);
     expect(find.text('Edit Scratchpad'), findsOneWidget);
+    final cardSketch = find.byKey(
+      const ValueKey('task-card-scratchpad-preview'),
+    );
+    await tester.ensureVisible(cardSketch);
+    final cardSketchSize = tester.getSize(cardSketch);
+    expect(cardSketchSize.height, greaterThan(cardSketchSize.width));
     expect(find.text('Referensi'), findsOneWidget);
     expect(find.text('Tautan'), findsOneWidget);
     await tester.tap(find.text('Tautan'));
@@ -131,7 +150,7 @@ void main() {
         .scratchpad!;
     expect(savedSketch.strokeColors, [
       const Color(0xFF000000).toARGB32(),
-      const Color(0xFFD32F2F).toARGB32(),
+      const Color(0xFFFF0000).toARGB32(),
     ]);
     expect(savedSketch.strokeWidths, [4, 8]);
 
@@ -194,7 +213,9 @@ void main() {
     await tester.tap(find.text('Focus').last);
     await tester.pumpAndSettle();
     expect(
-      find.text('Pilih tugas untuk memulai sesi Pomodoro 25 menit.'),
+      find.text(
+        'Fokus 25 menit, istirahat 5 menit, lalu istirahat panjang setelah 4 Pomodoro.',
+      ),
       findsOneWidget,
     );
 
@@ -275,6 +296,48 @@ void main() {
     await tester.tap(find.text('Focus').last);
     await tester.pumpAndSettle();
     expect(find.text('2 detik tercatat'), findsOneWidget);
+  });
+
+  testWidgets('focus timer takes a long break after four Pomodoros', (
+    WidgetTester tester,
+  ) async {
+    final task = Task(
+      id: 2,
+      title: 'Pomodoro cycle task',
+      course: 'Mobile Programming',
+      deadline: DateTime.now().add(const Duration(days: 1)),
+      priority: TaskPriority.normal,
+    );
+    final session = FocusTimerSession(task);
+    addTearDown(session.dispose);
+
+    session.toggleTimer();
+    for (
+      var completedSessions = 1;
+      completedSessions <= 4;
+      completedSessions++
+    ) {
+      await tester.pump(const Duration(minutes: 25));
+      expect(session.isFocusPeriod, isFalse);
+      expect(session.completedFocusSessions, completedSessions);
+      expect(session.focusLogs, hasLength(completedSessions));
+
+      if (completedSessions < 4) {
+        expect(session.isLongBreak, isFalse);
+        expect(session.remaining, const Duration(minutes: 5));
+        await tester.pump(const Duration(minutes: 5));
+        expect(session.isFocusPeriod, isTrue);
+      } else {
+        expect(session.isLongBreak, isTrue);
+        expect(session.remaining, const Duration(minutes: 15));
+      }
+    }
+
+    await tester.pump(const Duration(minutes: 15));
+    expect(session.isFocusPeriod, isTrue);
+    expect(session.isLongBreak, isFalse);
+    expect(session.completedFocusSessions, 0);
+    expect(session.remaining, const Duration(minutes: 25));
   });
 
   testWidgets('focus timer from task detail can be minimized with back', (

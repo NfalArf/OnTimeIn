@@ -864,7 +864,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         const Text('Focus Timer', style: AppTextStyles.heading),
         const SizedBox(height: AppSpacing.sm),
         const Text(
-          'Pilih tugas untuk memulai sesi Pomodoro 25 menit.',
+          'Fokus 25 menit, istirahat 5 menit, lalu istirahat panjang setelah 4 Pomodoro.',
           style: AppTextStyles.body,
         ),
         const SizedBox(height: AppSpacing.xl),
