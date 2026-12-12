@@ -17,26 +17,38 @@ class HomeWidgetService {
     final allTasks = tasks.toList();
     final pendingTasks = allTasks.where((task) => !task.isCompleted).toList()
       ..sort((first, second) => first.deadline.compareTo(second.deadline));
-    final closestTask = pendingTasks.isEmpty ? null : pendingTasks.first;
 
-    final savedValues = await Future.wait<bool?>([
+    final widgetValues = <Future<bool?>>[
       HomeWidget.saveWidgetData('pending_count', pendingTasks.length),
       HomeWidget.saveWidgetData(
         'completed_count',
         allTasks.length - pendingTasks.length,
       ),
-      HomeWidget.saveWidgetData('closest_title', closestTask?.title ?? ''),
-      HomeWidget.saveWidgetData('closest_course', closestTask?.course ?? ''),
-      HomeWidget.saveWidgetData(
-        'closest_deadline',
-        closestTask?.deadline.millisecondsSinceEpoch ?? 0,
-      ),
-    ]);
+    ];
+    for (var index = 0; index < 3; index++) {
+      final task = index < pendingTasks.length ? pendingTasks[index] : null;
+      widgetValues.addAll([
+        HomeWidget.saveWidgetData('task_${index + 1}_id', task?.id ?? 0),
+        HomeWidget.saveWidgetData('task_${index + 1}_title', task?.title ?? ''),
+        HomeWidget.saveWidgetData(
+          'task_${index + 1}_course',
+          task?.course ?? '',
+        ),
+        HomeWidget.saveWidgetData(
+          'task_${index + 1}_deadline',
+          task?.deadline.millisecondsSinceEpoch ?? 0,
+        ),
+      ]);
+    }
+
+    final savedValues = await Future.wait<bool?>(widgetValues);
     if (savedValues.any((saved) => saved == false)) {
       throw Exception('Data widget tidak berhasil disimpan.');
     }
 
-    final updated = await HomeWidget.updateWidget(androidName: _providerName);
+    final updated = await HomeWidget.updateWidget(
+      qualifiedAndroidName: _providerName,
+    );
     if (updated == false) {
       throw Exception('Widget ringkasan tugas tidak berhasil diperbarui.');
     }

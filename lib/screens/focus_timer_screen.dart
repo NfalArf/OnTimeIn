@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/focus_log.dart';
 import '../models/task.dart';
@@ -126,7 +126,7 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
     return PopScope<Task>(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _close();
+        if (!didPop) _minimize();
       },
       child: AnimatedBuilder(
         animation: _session,
@@ -142,18 +142,10 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
             appBar: AppBar(
               title: const Text('Focus Timer'),
               leading: IconButton(
-                onPressed: _close,
+                onPressed: _minimize,
                 tooltip: 'Kembali',
                 icon: const Icon(Icons.arrow_back_rounded),
               ),
-              actions: [
-                if (session.isRunning && !_ownsSession)
-                  IconButton(
-                    onPressed: _minimize,
-                    tooltip: 'Minimalkan timer',
-                    icon: const Icon(Icons.minimize_rounded),
-                  ),
-              ],
             ),
             body: ListView(
               padding: const EdgeInsets.all(AppSpacing.page),
@@ -321,9 +313,15 @@ class _MiniFocusTimerState extends State<MiniFocusTimer> {
         final session = widget.session;
         return Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             if (_showActions) ...[
+              _actionButton(
+                tooltip: 'Buka timer',
+                icon: Icons.open_in_full_rounded,
+                onPressed: widget.onOpen,
+              ),
+              const SizedBox(height: AppSpacing.sm),
               _actionButton(
                 tooltip: session.isRunning ? 'Jeda timer' : 'Lanjutkan timer',
                 icon: session.isRunning
@@ -354,11 +352,7 @@ class _MiniFocusTimerState extends State<MiniFocusTimer> {
                 key: const ValueKey('mini-focus-timer'),
                 customBorder: const CircleBorder(),
                 onTap: () {
-                  if (_showActions) {
-                    widget.onOpen();
-                  } else {
-                    setState(() => _showActions = true);
-                  }
+                  setState(() => _showActions = !_showActions);
                 },
                 child: SizedBox(
                   width: 76,

@@ -34,6 +34,8 @@ void main() {
           strokes: [
             [Offset.zero, Offset(1, 0.5)],
           ],
+          strokeColors: [0xFFD32F2F],
+          strokeWidths: [8],
         ),
         focusLogs: [
           FocusLog(durationSeconds: 300, date: DateTime(2026, 11, 14)),
@@ -73,6 +75,8 @@ void main() {
         persistedTask.scratchpad!.strokes.single.last,
         const Offset(1, 0.5),
       );
+      expect(persistedTask.scratchpad!.strokeColors, [0xFFD32F2F]);
+      expect(persistedTask.scratchpad!.strokeWidths, [8]);
       expect(persistedTask.focusLogs.single.durationSeconds, 300);
       expect(persistedTask.attachmentPath, 'task-photo.jpg');
       expect(persistedTask.voiceNotePath, 'task-voice-note.m4a');

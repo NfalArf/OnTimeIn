@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'data/app_data_repository.dart';
 import 'routes/app_routes.dart';
@@ -53,8 +53,6 @@ class OnTimeInApp extends StatelessWidget {
         );
       },
 
-      // [DIUBAH LANGKAH 6]
-      initialRoute: AppRoutes.login,
       onGenerateRoute: (settings) => AppRoutes.onGenerateRoute(
         settings,
         dataRepository: dataRepository,

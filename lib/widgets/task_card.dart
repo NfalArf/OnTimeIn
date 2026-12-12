@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -21,6 +21,7 @@ class TaskCard extends StatelessWidget {
     this.onScratchpadTap,
     this.onScratchpadDelete,
     this.onFocusTap,
+    this.onVoiceNoteTap,
   });
 
   final Task task;
@@ -32,6 +33,7 @@ class TaskCard extends StatelessWidget {
   final VoidCallback? onScratchpadTap;
   final VoidCallback? onScratchpadDelete;
   final VoidCallback? onFocusTap;
+  final VoidCallback? onVoiceNoteTap;
 
   String _formatDeadline(DateTime deadline) {
     final day = deadline.day.toString().padLeft(2, '0');
@@ -213,6 +215,8 @@ class TaskCard extends StatelessWidget {
                                 const SizedBox(height: AppSpacing.sm),
                                 ScratchpadSketch(
                                   strokes: scratchpad.strokes,
+                                  strokeColors: scratchpad.strokeColors,
+                                  strokeWidths: scratchpad.strokeWidths,
                                   width: double.infinity,
                                   height: 88,
                                 ),
@@ -255,7 +259,8 @@ class TaskCard extends StatelessWidget {
                       ],
                       if (onScratchpadTap != null ||
                           onScratchpadDelete != null ||
-                          onFocusTap != null) ...[
+                          onFocusTap != null ||
+                          onVoiceNoteTap != null) ...[
                         const SizedBox(height: AppSpacing.xs),
                         Wrap(
                           spacing: AppSpacing.xs,
@@ -304,6 +309,27 @@ class TaskCard extends StatelessWidget {
                                   size: 18,
                                 ),
                                 label: const Text('Focus'),
+                                style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: AppSpacing.sm,
+                                  ),
+                                ),
+                              ),
+                            if (onVoiceNoteTap != null)
+                              TextButton.icon(
+                                onPressed: onVoiceNoteTap,
+                                icon: Icon(
+                                  task.voiceNotePath == null
+                                      ? Icons.mic_none_rounded
+                                      : Icons.graphic_eq_rounded,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  task.voiceNotePath == null
+                                      ? 'Voice Note'
+                                      : 'Lihat Voice Note',
+                                ),
                                 style: TextButton.styleFrom(
                                   visualDensity: VisualDensity.compact,
                                   padding: const EdgeInsets.symmetric(

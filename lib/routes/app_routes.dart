@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../data/app_data_repository.dart';
 import '../models/task.dart';
@@ -25,7 +25,15 @@ class AppRoutes {
     AppDataRepository? dataRepository,
     TaskReminderService? reminderService,
   }) {
+    final widgetLaunchRoute = _homeWidgetLaunchRoute(
+      settings,
+      dataRepository: dataRepository,
+      reminderService: reminderService,
+    );
+    if (widgetLaunchRoute != null) return widgetLaunchRoute;
+
     switch (settings.name) {
+      case '/':
       case login:
         return MaterialPageRoute<void>(
           builder: (_) => const LoginScreen(),
@@ -72,6 +80,34 @@ class AppRoutes {
   static Route<dynamic> onUnknownRoute(RouteSettings settings) {
     return MaterialPageRoute<void>(
       builder: (_) => NotFoundScreen(routeName: settings.name),
+      settings: settings,
+    );
+  }
+
+  static Route<dynamic>? _homeWidgetLaunchRoute(
+    RouteSettings settings, {
+    AppDataRepository? dataRepository,
+    TaskReminderService? reminderService,
+  }) {
+    final uri = Uri.tryParse(settings.name ?? '');
+    String? action;
+    if (uri != null) {
+      if (uri.host.isNotEmpty) {
+        action = uri.host;
+      } else if (uri.pathSegments.isNotEmpty) {
+        action = uri.pathSegments.first;
+      }
+    }
+    if (uri?.scheme != 'ontimein' ||
+        !const {'add-task', 'detail'}.contains(action)) {
+      return null;
+    }
+
+    return MaterialPageRoute<void>(
+      builder: (_) => HomeScreen(
+        dataRepository: dataRepository,
+        reminderService: reminderService,
+      ),
       settings: settings,
     );
   }

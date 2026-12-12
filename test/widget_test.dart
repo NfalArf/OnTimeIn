@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:nama_project/models/course.dart';
@@ -45,6 +45,24 @@ void main() {
     await tester.ensureVisible(taskTitle);
     await tester.pumpAndSettle();
     expect(find.text('Mobile Programming Assignment'), findsOneWidget);
+    expect(find.text('Voice Note'), findsWidgets);
+  });
+
+  testWidgets('voice note action opens its dedicated page', (
+    WidgetTester tester,
+  ) async {
+    final appData = await _signIn(tester);
+    addTearDown(appData.dispose);
+
+    await tester.drag(find.byType(ListView).first, const Offset(0, -700));
+    await tester.pumpAndSettle();
+    final voiceNoteButton = find.text('Voice Note').first;
+    await tester.ensureVisible(voiceNoteButton);
+    await tester.tap(voiceNoteButton);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Rekaman'), findsOneWidget);
+    expect(find.text('Tugas ini'), findsOneWidget);
   });
 
   testWidgets('can mark an upcoming task as completed', (

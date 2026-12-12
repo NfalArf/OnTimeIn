@@ -1,7 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nama_project/main.dart';
+import 'package:nama_project/models/task.dart';
+import 'package:nama_project/screens/detail_screen.dart';
 import 'package:nama_project/widgets/scratchpad_sketch.dart';
 import 'package:nama_project/widgets/task_card.dart';
 
@@ -72,19 +74,29 @@ void main() {
       find.byType(TextFormField).last,
       'https://example.com/referensi',
     );
-    final sketchCanvas = find.byKey(const ValueKey('scratchpad-canvas'));
-    await tester.ensureVisible(sketchCanvas);
+    await tester.tap(find.byKey(const ValueKey('add-free-sketch')));
     await tester.pumpAndSettle();
-    expect(tester.getSize(sketchCanvas).height, 240);
+    final sketchCanvas = find.byKey(const ValueKey('free-sketch-canvas'));
+    expect(tester.getSize(sketchCanvas).height, greaterThan(250));
     expect(tester.getSize(sketchCanvas).width, greaterThan(100));
-    await tester.tap(sketchCanvas);
-    await tester.pump();
     await tester.dragFrom(tester.getCenter(sketchCanvas), const Offset(70, 0));
+    await tester.tap(find.byTooltip('Warna Merah'));
+    await tester.tap(find.byKey(const ValueKey('brush-size-8')));
+    await tester.dragFrom(
+      tester.getTopLeft(sketchCanvas) + const Offset(60, 120),
+      const Offset(70, 30),
+    );
+    await tester.tap(find.text('Simpan sketsa'));
+    await tester.pumpAndSettle();
     expect(
       tester
           .widget<TextButton>(find.widgetWithText(TextButton, 'Hapus'))
           .onPressed,
       isNotNull,
+    );
+    expect(
+      find.byKey(const ValueKey('scratchpad-canvas-preview')),
+      findsOneWidget,
     );
     await tester.drag(find.byType(ListView).last, const Offset(0, -400));
     await tester.pumpAndSettle();
@@ -111,8 +123,17 @@ void main() {
           .task
           .scratchpad!
           .strokes,
-      isNotEmpty,
+      hasLength(2),
     );
+    final savedSketch = tester
+        .widget<TaskCard>(find.byType(TaskCard).first)
+        .task
+        .scratchpad!;
+    expect(savedSketch.strokeColors, [
+      const Color(0xFF000000).toARGB32(),
+      const Color(0xFFD32F2F).toARGB32(),
+    ]);
+    expect(savedSketch.strokeWidths, [4, 8]);
 
     final deleteScratchpadButton = find.text('Hapus Scratchpad');
     await tester.ensureVisible(deleteScratchpadButton);
@@ -187,7 +208,7 @@ void main() {
     await tester.pump(const Duration(seconds: 2));
     expect(find.text('24:58'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Minimalkan timer'));
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('mini-focus-timer')), findsOneWidget);
     expect(find.text('24:58'), findsOneWidget);
@@ -199,9 +220,17 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('mini-focus-timer')));
     await tester.pump();
+    expect(find.byTooltip('Buka timer'), findsOneWidget);
     expect(find.byTooltip('Jeda timer'), findsOneWidget);
     expect(find.byTooltip('Reset timer'), findsOneWidget);
     expect(find.byTooltip('Selesaikan timer'), findsOneWidget);
+    expect(
+      tester.getCenter(find.byTooltip('Jeda timer')).dx,
+      closeTo(
+        tester.getCenter(find.byKey(const ValueKey('mini-focus-timer'))).dx,
+        0.1,
+      ),
+    );
     expect(
       tester.getTopLeft(find.byTooltip('Jeda timer')).dy,
       lessThan(tester.getTopLeft(find.byTooltip('Reset timer')).dy),
@@ -210,6 +239,23 @@ void main() {
       tester.getTopLeft(find.byTooltip('Reset timer')).dy,
       lessThan(tester.getTopLeft(find.byTooltip('Selesaikan timer')).dy),
     );
+
+    await tester.tap(find.byKey(const ValueKey('mini-focus-timer')));
+    await tester.pump();
+    expect(find.byTooltip('Jeda timer'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('mini-focus-timer')));
+    await tester.pump();
+    await tester.tap(find.byTooltip('Buka timer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Focus Timer'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Jeda timer'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('mini-focus-timer')));
+    await tester.pump();
+    expect(find.byTooltip('Jeda timer'), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('mini-focus-timer')));
+    await tester.pump();
 
     await tester.tap(find.byTooltip('Jeda timer'));
     await tester.pump();
@@ -229,6 +275,47 @@ void main() {
     await tester.tap(find.text('Focus').last);
     await tester.pumpAndSettle();
     expect(find.text('2 detik tercatat'), findsOneWidget);
+  });
+
+  testWidgets('focus timer from task detail can be minimized with back', (
+    WidgetTester tester,
+  ) async {
+    final task = Task(
+      id: 1,
+      title: 'Focus test task',
+      course: 'Mobile Programming',
+      deadline: DateTime.now().add(const Duration(days: 1)),
+      priority: TaskPriority.normal,
+    );
+    await tester.pumpWidget(MaterialApp(home: DetailScreen(task: task)));
+    await tester.pumpAndSettle();
+    expect(find.text('Task Detail'), findsOneWidget);
+
+    await tester.drag(find.byType(ListView), const Offset(0, -1600));
+    await tester.pumpAndSettle();
+    final startButton = find.text('Mulai Focus Timer');
+    await tester.ensureVisible(startButton);
+    await tester.tap(startButton);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mulai fokus'));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+
+    expect(find.text('Task Detail'), findsOneWidget);
+    expect(find.byKey(const ValueKey('mini-focus-timer')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('mini-focus-timer')));
+    await tester.pump();
+    expect(find.byTooltip('Buka timer'), findsOneWidget);
+    await tester.tap(find.byTooltip('Buka timer'));
+    await tester.pumpAndSettle();
+    expect(find.text('Focus Timer'), findsOneWidget);
+
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Task Detail'), findsOneWidget);
+    expect(find.byKey(const ValueKey('mini-focus-timer')), findsOneWidget);
   });
 }
 

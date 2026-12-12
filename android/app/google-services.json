@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1031584078657",
+    "project_id": "notifikasi-2411523001",
+    "storage_bucket": "notifikasi-2411523001.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1031584078657:android:15e86a18a683029e7edfc0",
+        "android_client_info": {
+          "package_name": "com.example.nama_project"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB7sng289IMev7bdbiPT8Epqshd2w74AIw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

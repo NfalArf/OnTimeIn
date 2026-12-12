@@ -1,3 +1,4 @@
 <resources>
-    <string name="task_summary_widget_description">Ringkasan tugas dan countdown deadline terdekat</string>
+    <string name="widget_app_name">OnTimeIn</string>
+    <string name="task_summary_widget_description">Ringkasan tugas terdekat OnTimeIn</string>
 </resources>

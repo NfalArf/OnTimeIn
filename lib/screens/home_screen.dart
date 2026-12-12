@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:home_widget/home_widget.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../data/app_data_repository.dart';
 import '../data/task_repository.dart';
@@ -7,6 +9,9 @@ import '../models/scratchpad.dart';
 import '../models/task.dart';
 import '../routes/app_routes.dart';
 import '../services/home_widget_service.dart';
+import '../services/home_widget_platform_io.dart'
+    if (dart.library.js_interop) '../services/home_widget_platform_web.dart'
+    as home_widget_platform;
 import '../services/task_voice_note_service.dart';
 import '../screens/all_tasks_screen.dart';
 import '../theme/app_colors.dart';
@@ -23,6 +28,7 @@ import '../services/task_attachment_service.dart';
 import '../utils/task_date_windows.dart';
 import 'focus_timer_screen.dart';
 import 'scratchpad_screen.dart';
+import 'voice_note_screen.dart';
 import 'group/group_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -36,6 +42,10 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
+  static const _widgetActionChannel = MethodChannel(
+    'com.example.nama_project/widget_actions',
+  );
+
   int _selectedIndex = 0;
 
   late final AppDataRepository _dataRepository =
@@ -54,6 +64,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _isLoading = false;
   String? _errorMessage;
   FocusTimerSession? _activeFocusSession;
+  bool _checkedInitialHomeWidgetLaunch = false;
 
   List<String> get _courseNames => {
     ..._courseRepository.getCourses().map((course) => course.name),
@@ -64,12 +75,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _widgetActionChannel.setMethodCallHandler(_handleHomeWidgetMethodCall);
     _loadTasks();
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _widgetActionChannel.setMethodCallHandler(null);
     _activeFocusSession?.dispose();
     super.dispose();
   }
@@ -94,6 +107,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         _tasks = List<Task>.of(tasks);
         _tasks.sort((a, b) => a.deadline.compareTo(b.deadline));
       });
+      await _handleHomeWidgetLaunch();
       await _refreshHomeWidget();
       await _refreshReminders();
       if (mounted && !_reminderService.notificationsEnabled && !kIsWeb) {
@@ -114,7 +128,65 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _handleHomeWidgetLaunch() async {
+    if (!home_widget_platform.isAndroid || _checkedInitialHomeWidgetLaunch) {
+      return;
+    }
+    _checkedInitialHomeWidgetLaunch = true;
+
+    try {
+      final uri = await HomeWidget.initiallyLaunchedFromHomeWidget();
+      if (uri != null) await _handleHomeWidgetUri(uri);
+    } on Exception catch (error) {
+      if (mounted) _showMessage('Aksi widget tidak dapat dibuka: $error');
+    }
+  }
+
+  Future<void> _handleHomeWidgetMethodCall(MethodCall call) async {
+    if (call.method != 'launch') return;
+    final launchData = call.arguments;
+    if (launchData is! String) {
+      _showMessage('Data aksi widget tidak valid.');
+      return;
+    }
+    final uri = Uri.tryParse(launchData);
+    if (uri == null) {
+      _showMessage('Tautan aksi widget tidak valid.');
+      return;
+    }
+    try {
+      await _handleHomeWidgetUri(uri);
+    } on Exception catch (error) {
+      if (mounted) _showMessage('Aksi widget tidak dapat dibuka: $error');
+    }
+  }
+
+  Future<void> _handleHomeWidgetUri(Uri uri) async {
+    if (!mounted || uri.scheme != 'ontimein') return;
+
+    switch (uri.host) {
+      case 'detail':
+        final taskId = int.tryParse(uri.queryParameters['id'] ?? '');
+        if (taskId == null) {
+          _showMessage('ID tugas dari widget tidak valid.');
+          return;
+        }
+        final taskIndex = _tasks.indexWhere((task) => task.id == taskId);
+        if (taskIndex == -1) {
+          _showMessage('Tugas dari widget tidak ditemukan.');
+          return;
+        }
+        await _openTaskDetail(_tasks[taskIndex]);
+        break;
+      case 'add-task':
+        await _addTask();
+        break;
+    }
+  }
+
   Future<void> _addTask() async {
+    if (!mounted) return;
+
     final newTask = await Navigator.push<Task>(
       context,
       MaterialPageRoute<Task>(
@@ -155,7 +227,29 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
-  void _openAllTasks() {
+  Future<void> _openVoiceNotes(Task task) async {
+    if (!mounted) return;
+
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => VoiceNoteScreen(
+          task: task,
+          tasks: _tasks,
+          onTaskUpdated: (updatedTask, previousTask) =>
+              _updateTask(updatedTask, previousTask: previousTask),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _selectTab(int index) async {
+    if (mounted) setState(() => _selectedIndex = index);
+  }
+
+  Future<void> _openAllTasks() async {
+    if (!mounted) return;
+
     Navigator.push(
       context,
       MaterialPageRoute<void>(
@@ -176,6 +270,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openTaskDetail(Task task) async {
+    if (!mounted) return;
+
     final updatedTask = await Navigator.pushNamed<Task>(
       context,
       AppRoutes.detail,
@@ -197,6 +293,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _editScratchpad(Task task) async {
+    if (!mounted) return;
+
     final result = await Navigator.push<ScratchpadEditResult>(
       context,
       MaterialPageRoute<ScratchpadEditResult>(
@@ -260,6 +358,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _startFocus(Task task) async {
+    if (!mounted) return;
+
     final activeSession = _activeFocusSession;
     if (activeSession != null) {
       if (activeSession.task.id != task.id) {
@@ -323,12 +423,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _showMessage(String message) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _editTask(Task task) async {
+    if (!mounted) return;
+
     final updatedTask = await Navigator.push<Task>(
       context,
       MaterialPageRoute<Task>(
@@ -518,9 +621,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) {
-          setState(() => _selectedIndex = index);
-        },
+        onDestinationSelected: _selectTab,
         backgroundColor: AppColors.surface,
         indicatorColor: AppColors.primarySoft,
         height: 70,
@@ -640,6 +741,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             onScratchpadTap: () => _editScratchpad(orderedTasks.first),
             onScratchpadDelete: () => _deleteScratchpad(orderedTasks.first),
             onFocusTap: () => _startFocus(orderedTasks.first),
+            onVoiceNoteTap: () => _openVoiceNotes(orderedTasks.first),
           ),
 
           if (orderedTasks.length > 1) ...[
@@ -662,6 +764,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 onScratchpadDelete: () =>
                     _deleteScratchpad(orderedTasks[index]),
                 onFocusTap: () => _startFocus(orderedTasks[index]),
+                onVoiceNoteTap: () => _openVoiceNotes(orderedTasks[index]),
               ),
               if (index < orderedTasks.length - 1)
                 const SizedBox(height: AppSpacing.md),

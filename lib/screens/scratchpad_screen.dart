@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../models/scratchpad.dart';
 import '../theme/app_colors.dart';
@@ -6,6 +6,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_text_styles.dart';
 import '../utils/validators.dart';
 import '../widgets/scratchpad_sketch.dart';
+import 'free_sketch_screen.dart';
 
 class ScratchpadScreen extends StatefulWidget {
   const ScratchpadScreen({
@@ -26,10 +27,9 @@ class _ScratchpadScreenState extends State<ScratchpadScreen> {
   final _ideaController = TextEditingController();
   final _referenceController = TextEditingController();
   final _referenceUrlController = TextEditingController();
-  final _canvasKey = GlobalKey();
   late List<List<Offset>> _strokes;
-  int? _activePointer;
-  bool _isDrawing = false;
+  late List<int> _strokeColors;
+  late List<double> _strokeWidths;
 
   @override
   void initState() {
@@ -41,6 +41,8 @@ class _ScratchpadScreenState extends State<ScratchpadScreen> {
     _strokes =
         scratchpad?.strokes.map((stroke) => List<Offset>.of(stroke)).toList() ??
         [];
+    _strokeColors = List<int>.of(scratchpad?.strokeColors ?? const []);
+    _strokeWidths = List<double>.of(scratchpad?.strokeWidths ?? const []);
   }
 
   @override
@@ -51,65 +53,36 @@ class _ScratchpadScreenState extends State<ScratchpadScreen> {
     super.dispose();
   }
 
-  Offset? _normalizedPosition(Offset localPosition) {
-    final renderObject = _canvasKey.currentContext?.findRenderObject();
-    if (renderObject is! RenderBox) return null;
-
-    final size = renderObject.size;
-    if (size.isEmpty) return null;
-
-    return Offset(
-      (localPosition.dx / size.width).clamp(0.0, 1.0),
-      (localPosition.dy / size.height).clamp(0.0, 1.0),
-    );
-  }
-
-  void _startStroke(PointerDownEvent event) {
-    final point = _normalizedPosition(event.localPosition);
-    if (point == null) return;
-    _activePointer = event.pointer;
-    setState(() {
-      _isDrawing = true;
-      _strokes = [
-        ..._strokes,
-        [point],
-      ];
-    });
-  }
-
-  void _updateStroke(PointerMoveEvent event) {
-    if (event.pointer != _activePointer || _strokes.isEmpty) return;
-    final point = _normalizedPosition(event.localPosition);
-    if (point == null) return;
-
-    setState(() {
-      _strokes = [
-        ..._strokes.take(_strokes.length - 1),
-        [..._strokes.last, point],
-      ];
-    });
-  }
-
-  void _endStroke(PointerEvent event) {
-    if (event.pointer != _activePointer) return;
-    _activePointer = null;
-    setState(() => _isDrawing = false);
-  }
-
   void _save() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    Navigator.pop(
+    Navigator.pop(context, ScratchpadEditResult.saved(_currentScratchpad()));
+  }
+
+  Scratchpad _currentScratchpad() => Scratchpad(
+    idea: _ideaController.text.trim(),
+    reference: _referenceController.text.trim(),
+    referenceUrl: _referenceUrlController.text.trim(),
+    strokes: _strokes,
+    strokeColors: _strokeColors,
+    strokeWidths: _strokeWidths,
+  );
+
+  Future<void> _addSketch() async {
+    final result = await Navigator.push<Scratchpad>(
       context,
-      ScratchpadEditResult.saved(
-        Scratchpad(
-          idea: _ideaController.text.trim(),
-          reference: _referenceController.text.trim(),
-          referenceUrl: _referenceUrlController.text.trim(),
-          strokes: _strokes,
-        ),
+      MaterialPageRoute<Scratchpad>(
+        builder: (_) =>
+            FreeSketchScreen(initialScratchpad: _currentScratchpad()),
       ),
     );
+    if (!mounted || result == null) return;
+
+    setState(() {
+      _strokes = result.strokes.map(List<Offset>.of).toList();
+      _strokeColors = List<int>.of(result.strokeColors);
+      _strokeWidths = List<double>.of(result.strokeWidths);
+    });
   }
 
   Future<void> _deleteScratchpad() async {
@@ -139,7 +112,11 @@ class _ScratchpadScreenState extends State<ScratchpadScreen> {
 
   void _clearSketch() {
     if (_strokes.isEmpty) return;
-    setState(() => _strokes = []);
+    setState(() {
+      _strokes = [];
+      _strokeColors = [];
+      _strokeWidths = [];
+    });
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(const SnackBar(content: Text('Sketsa berhasil dihapus')));
@@ -153,7 +130,6 @@ class _ScratchpadScreenState extends State<ScratchpadScreen> {
       body: Form(
         key: _formKey,
         child: ListView(
-          physics: _isDrawing ? const NeverScrollableScrollPhysics() : null,
           padding: const EdgeInsets.all(AppSpacing.page),
           children: [
             Text(widget.taskTitle, style: AppTextStyles.title),
@@ -212,24 +188,24 @@ class _ScratchpadScreenState extends State<ScratchpadScreen> {
               ],
             ),
             const SizedBox(height: AppSpacing.sm),
-            Listener(
-              key: const ValueKey('scratchpad-canvas'),
-              behavior: HitTestBehavior.opaque,
-              onPointerDown: _startStroke,
-              onPointerMove: _updateStroke,
-              onPointerUp: _endStroke,
-              onPointerCancel: _endStroke,
-              child: SizedBox(
-                key: _canvasKey,
-                height: 240,
-                width: double.infinity,
-                child: ScratchpadSketch(
-                  strokes: _strokes,
-                  width: double.infinity,
-                  height: 240,
-                  showHint: true,
-                ),
+            OutlinedButton.icon(
+              key: const ValueKey('add-free-sketch'),
+              onPressed: _addSketch,
+              icon: const Icon(Icons.draw_outlined),
+              label: const Text('Tambah sketsa'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
               ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            ScratchpadSketch(
+              key: const ValueKey('scratchpad-canvas-preview'),
+              strokes: _strokes,
+              strokeColors: _strokeColors,
+              strokeWidths: _strokeWidths,
+              width: double.infinity,
+              height: 200,
+              showHint: true,
             ),
             const SizedBox(height: AppSpacing.xl),
             FilledButton.icon(

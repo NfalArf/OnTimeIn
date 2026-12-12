@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -9,12 +9,16 @@ class ScratchpadSketch extends StatelessWidget {
     required this.strokes,
     required this.width,
     required this.height,
+    this.strokeColors = const [],
+    this.strokeWidths = const [],
     this.showHint = false,
   });
 
   final List<List<Offset>> strokes;
   final double width;
   final double height;
+  final List<int> strokeColors;
+  final List<double> strokeWidths;
   final bool showHint;
 
   @override
@@ -29,7 +33,7 @@ class ScratchpadSketch extends StatelessWidget {
       ),
       clipBehavior: Clip.antiAlias,
       child: CustomPaint(
-        painter: _ScratchpadSketchPainter(strokes),
+        painter: _ScratchpadSketchPainter(strokes, strokeColors, strokeWidths),
         child: showHint && strokes.isEmpty
             ? const Center(
                 child: Text(
@@ -44,31 +48,38 @@ class ScratchpadSketch extends StatelessWidget {
 }
 
 class _ScratchpadSketchPainter extends CustomPainter {
-  const _ScratchpadSketchPainter(this.strokes);
+  const _ScratchpadSketchPainter(
+    this.strokes,
+    this.strokeColors,
+    this.strokeWidths,
+  );
 
   final List<List<Offset>> strokes;
+  final List<int> strokeColors;
+  final List<double> strokeWidths;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = AppColors.primary
-      ..strokeWidth = 3
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round
-      ..style = PaintingStyle.stroke;
-
-    for (final stroke in strokes) {
+    for (var index = 0; index < strokes.length; index++) {
+      final stroke = strokes[index];
       if (stroke.isEmpty) continue;
+      final paint = Paint()
+        ..color = Color(
+          index < strokeColors.length ? strokeColors[index] : 0xFF000000,
+        )
+        ..strokeWidth = index < strokeWidths.length ? strokeWidths[index] : 3
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..style = PaintingStyle.stroke;
       final points = stroke
           .map((point) => Offset(point.dx * size.width, point.dy * size.height))
           .toList();
       if (points.length == 1) {
         canvas.drawCircle(
           points.single,
-          1.5,
+          paint.strokeWidth / 2,
           paint..style = PaintingStyle.fill,
         );
-        paint.style = PaintingStyle.stroke;
         continue;
       }
 
@@ -82,5 +93,7 @@ class _ScratchpadSketchPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ScratchpadSketchPainter oldDelegate) =>
-      oldDelegate.strokes != strokes;
+      oldDelegate.strokes != strokes ||
+      oldDelegate.strokeColors != strokeColors ||
+      oldDelegate.strokeWidths != strokeWidths;
 }

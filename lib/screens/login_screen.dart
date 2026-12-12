@@ -1,5 +1,4 @@
-
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../routes/app_routes.dart';
 import '../utils/validators.dart';
@@ -32,10 +31,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (!isValid) return;
 
-    Navigator.pushReplacementNamed(
-      context,
-      AppRoutes.home,
-    );
+    Navigator.pushReplacementNamed(context, AppRoutes.home);
   }
 
   @override
@@ -69,9 +65,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           borderRadius: BorderRadius.circular(25),
                           boxShadow: [
                             BoxShadow(
-                              color: AppColors.primary.withValues(
-                                alpha: 0.18,
-                              ),
+                              color: AppColors.primary.withValues(alpha: 0.18),
                               blurRadius: 24,
                               offset: const Offset(0, 10),
                             ),
@@ -115,14 +109,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       decoration: BoxDecoration(
                         color: AppColors.surface,
                         borderRadius: BorderRadius.circular(24),
-                        border: Border.all(
-                          color: AppColors.line,
-                        ),
+                        border: Border.all(color: AppColors.line),
                         boxShadow: [
                           BoxShadow(
-                            color: AppColors.ink.withValues(
-                              alpha: 0.04,
-                            ),
+                            color: AppColors.ink.withValues(alpha: 0.04),
                             blurRadius: 28,
                             offset: const Offset(0, 12),
                           ),
@@ -202,10 +192,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             height: 52,
                             child: FilledButton.icon(
                               onPressed: _submit,
-                              icon: const Icon(
-                                Icons.login_rounded,
-                                size: 20,
-                              ),
+                              icon: const Icon(Icons.login_rounded, size: 20),
                               label: const Text('Masuk'),
                               style: FilledButton.styleFrom(
                                 backgroundColor: AppColors.ink,

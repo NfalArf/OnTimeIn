@@ -6,12 +6,16 @@ class Scratchpad {
     this.reference = '',
     this.referenceUrl = '',
     this.strokes = const [],
+    this.strokeColors = const [],
+    this.strokeWidths = const [],
   });
 
   final String idea;
   final String reference;
   final String referenceUrl;
   final List<List<Offset>> strokes;
+  final List<int> strokeColors;
+  final List<double> strokeWidths;
 
   factory Scratchpad.fromJson(Map<String, dynamic> json) => Scratchpad(
     idea: json['idea'] as String? ?? '',
@@ -28,6 +32,12 @@ class Scratchpad {
           }).toList(),
         )
         .toList(),
+    strokeColors: (json['strokeColors'] as List<dynamic>? ?? const [])
+        .map((color) => (color as num).toInt())
+        .toList(),
+    strokeWidths: (json['strokeWidths'] as List<dynamic>? ?? const [])
+        .map((width) => (width as num).toDouble())
+        .toList(),
   );
 
   Map<String, Object?> toJson() => {
@@ -37,6 +47,8 @@ class Scratchpad {
     'strokes': strokes
         .map((stroke) => stroke.map((point) => [point.dx, point.dy]).toList())
         .toList(),
+    'strokeColors': strokeColors,
+    'strokeWidths': strokeWidths,
   };
 
   bool get hasContent =>
@@ -50,12 +62,16 @@ class Scratchpad {
     String? reference,
     String? referenceUrl,
     List<List<Offset>>? strokes,
+    List<int>? strokeColors,
+    List<double>? strokeWidths,
   }) {
     return Scratchpad(
       idea: idea ?? this.idea,
       reference: reference ?? this.reference,
       referenceUrl: referenceUrl ?? this.referenceUrl,
       strokes: strokes ?? this.strokes,
+      strokeColors: strokeColors ?? this.strokeColors,
+      strokeWidths: strokeWidths ?? this.strokeWidths,
     );
   }
 }
