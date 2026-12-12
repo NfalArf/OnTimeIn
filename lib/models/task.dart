@@ -1,5 +1,6 @@
 import 'focus_log.dart';
 import 'scratchpad.dart';
+import 'voice_note.dart';
 
 enum TaskPriority { high, medium, normal }
 
@@ -14,6 +15,8 @@ class Task {
     this.scratchpad,
     this.focusLogs = const [],
     this.attachmentPath,
+    this.note = '',
+    this.voiceNotes = const [],
   });
 
   final int id;
@@ -25,6 +28,8 @@ class Task {
   final Scratchpad? scratchpad;
   final List<FocusLog> focusLogs;
   final String? attachmentPath;
+  final String note;
+  final List<VoiceNote> voiceNotes;
 
   factory Task.fromJson(Map<String, dynamic> json) {
     final priorityName = json['priority'];
@@ -54,6 +59,13 @@ class Task {
           )
           .toList(),
       attachmentPath: json['attachmentPath'] as String?,
+      note: json['note'] as String? ?? '',
+      voiceNotes: (json['voiceNotes'] as List<dynamic>? ?? const [])
+          .map(
+            (value) =>
+                VoiceNote.fromJson(Map<String, dynamic>.from(value as Map)),
+          )
+          .toList(),
     );
   }
 
@@ -67,6 +79,8 @@ class Task {
     'scratchpad': scratchpad?.toJson(),
     'focusLogs': focusLogs.map((log) => log.toJson()).toList(),
     'attachmentPath': attachmentPath,
+    'note': note,
+    'voiceNotes': voiceNotes.map((voiceNote) => voiceNote.toJson()).toList(),
   };
 
   Task copyWith({
@@ -81,6 +95,8 @@ class Task {
     List<FocusLog>? focusLogs,
     String? attachmentPath,
     bool clearAttachment = false,
+    String? note,
+    List<VoiceNote>? voiceNotes,
   }) {
     return Task(
       id: id ?? this.id,
@@ -94,6 +110,8 @@ class Task {
       attachmentPath: clearAttachment
           ? null
           : attachmentPath ?? this.attachmentPath,
+      note: note ?? this.note,
+      voiceNotes: voiceNotes ?? this.voiceNotes,
     );
   }
 }

@@ -58,7 +58,16 @@ void main() {
     expect(find.text('Catatan: Catatan untuk tugas'), findsOneWidget);
     expect(find.text('Catatan berhasil disimpan'), findsOneWidget);
 
-    await tester.tap(find.text('Tulis Catatan'));
+    await tester.tap(find.text('Edit Catatan'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextFormField>(find.byType(TextFormField)).controller!.text,
+      'Catatan untuk tugas',
+    );
+    await tester.tap(find.text('Simpan'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Edit Catatan'));
     await tester.pumpAndSettle();
     await tester.pageBack();
     await tester.pumpAndSettle();

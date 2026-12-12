@@ -4,6 +4,7 @@ import '../data/group_repository.dart';
 import '../models/group_session.dart';
 import '../models/scratchpad.dart';
 import '../models/task.dart';
+import '../models/voice_note.dart';
 import '../routes/app_routes.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -15,6 +16,7 @@ import '../widgets/task_attachment_image.dart';
 import 'focus_timer_screen.dart';
 import 'group/create_session_screen.dart';
 import 'scratchpad_screen.dart';
+import 'voice_notes_screen.dart';
 
 class DetailScreen extends StatefulWidget {
   const DetailScreen({super.key, required this.task});
@@ -26,7 +28,6 @@ class DetailScreen extends StatefulWidget {
 }
 
 class _DetailScreenState extends State<DetailScreen> {
-  String? _catatan;
   late Task _task = widget.task;
 
   void _close() => Navigator.pop(context, _task);
@@ -83,15 +84,30 @@ class _DetailScreenState extends State<DetailScreen> {
     final hasil = await Navigator.pushNamed<String>(
       context,
       AppRoutes.catatanForm,
+      arguments: _task.note,
     );
 
     if (!mounted || hasil == null) return;
 
-    setState(() => _catatan = hasil);
+    setState(() => _task = _task.copyWith(note: hasil));
 
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text('Catatan berhasil disimpan')));
+  }
+
+  Future<void> _bukaVoiceNotes() async {
+    final voiceNotes = await Navigator.push<List<VoiceNote>>(
+      context,
+      MaterialPageRoute<List<VoiceNote>>(
+        builder: (_) => VoiceNotesScreen(
+          taskTitle: _task.title,
+          initialVoiceNotes: _task.voiceNotes,
+        ),
+      ),
+    );
+    if (!mounted || voiceNotes == null) return;
+    setState(() => _task = _task.copyWith(voiceNotes: voiceNotes));
   }
 
   Future<void> _bukaBuatSesiKumpul() async {
@@ -178,7 +194,7 @@ class _DetailScreenState extends State<DetailScreen> {
             ),
             const SizedBox(height: AppSpacing.xl),
             Text(
-              'Catatan: ${_catatan ?? 'Belum ada catatan.'}',
+              'Catatan: ${_task.note.isEmpty ? 'Belum ada catatan.' : _task.note}',
               style: AppTextStyles.body,
             ),
             const SizedBox(height: AppSpacing.xl),
@@ -257,7 +273,15 @@ class _DetailScreenState extends State<DetailScreen> {
             FilledButton.tonalIcon(
               onPressed: _bukaFormCatatan,
               icon: const Icon(Icons.edit_note),
-              label: const Text('Tulis Catatan'),
+              label: Text(
+                _task.note.isEmpty ? 'Tulis Catatan' : 'Edit Catatan',
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            OutlinedButton.icon(
+              onPressed: _bukaVoiceNotes,
+              icon: const Icon(Icons.mic_none_rounded),
+              label: Text('Voice Note (${_task.voiceNotes.length})'),
             ),
             const SizedBox(height: AppSpacing.xl),
             Text('Kolaborasi Kelompok', style: AppTextStyles.title),

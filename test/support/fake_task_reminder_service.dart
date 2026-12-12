@@ -11,6 +11,9 @@ class FakeTaskReminderService implements TaskReminderService {
   List<Task> lastDailyTasks = [];
 
   @override
+  Future<bool> requestNotificationPermission() async => notificationsEnabled;
+
+  @override
   Future<void> cancelReminders(int taskId) async {
     cancelledTaskIds.add(taskId);
   }

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nama_project/models/course.dart';
 import 'package:nama_project/main.dart';
 import 'package:nama_project/models/task.dart';
+import 'package:nama_project/utils/time_greeting.dart';
 import 'package:nama_project/widgets/task_card.dart';
 
 import 'support/fake_task_reminder_service.dart';
@@ -35,7 +36,7 @@ void main() {
     final appData = await _signIn(tester);
     addTearDown(appData.dispose);
 
-    expect(find.text('Good Morning, Sir'), findsOneWidget);
+    expect(find.text(TimeGreeting.forDateTime(DateTime.now())), findsOneWidget);
     expect(find.text("Let's get your tasks done."), findsOneWidget);
     expect(find.text('Add Task'), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
@@ -45,6 +46,26 @@ void main() {
     await tester.ensureVisible(taskTitle);
     await tester.pumpAndSettle();
     expect(find.text('Mobile Programming Assignment'), findsOneWidget);
+  });
+
+  testWidgets('Tasks and Profile tabs show their available features', (
+    WidgetTester tester,
+  ) async {
+    final appData = await _signIn(tester);
+    addTearDown(appData.dispose);
+
+    await tester.tap(find.byIcon(Icons.checklist_outlined));
+    await tester.pumpAndSettle();
+
+    expect(find.text('All Tasks'), findsOneWidget);
+    expect(find.text('Prioritas'), findsOneWidget);
+    expect(find.text('Mobile Programming Assignment'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.person_outline));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Autentikasi belum terhubung'), findsOneWidget);
+    expect(find.text('Data lokal di perangkat'), findsOneWidget);
   });
 
   testWidgets('can mark an upcoming task as completed', (

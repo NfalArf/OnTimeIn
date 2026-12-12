@@ -251,13 +251,8 @@ class GroupSession {
     return '${date.day} ${months[date.month - 1]} ${date.year}';
   }
 
-  DateTime get sessionDateTime => DateTime(
-        date.year,
-        date.month,
-        date.day,
-        startHour,
-        startMinute,
-      );
+  DateTime get sessionDateTime =>
+      DateTime(date.year, date.month, date.day, startHour, startMinute);
 
   bool get isUpcoming => sessionDateTime.isAfter(DateTime.now());
 
@@ -298,10 +293,8 @@ class GroupSession {
 
     final memberSummary = members.isEmpty
         ? ''
-        : '\n\nAnggota (${members.length}):\n' +
-            members
-                .map((m) => '• ${m.name} (${m.role}) - [${m.rsvpStatus.label}]')
-                .join('\n');
+        : '\n\nAnggota (${members.length}):\n'
+              '${members.map((m) => '• ${m.name} (${m.role}) - [${m.rsvpStatus.label}]').join('\n')}';
 
     return '''
 📌 UNDANGAN SESI KUMPUL KELOMPOK
