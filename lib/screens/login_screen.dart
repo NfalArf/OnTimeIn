@@ -5,6 +5,7 @@ import '../routes/app_routes.dart';
 import '../utils/validators.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
+import '../services/auth_service.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -19,6 +20,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _passwordController = TextEditingController();
 
   bool _obscurePassword = true;
+  bool _isLoading = false;
 
   @override
   void dispose() {
@@ -27,14 +29,55 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final isValid = _formKey.currentState?.validate() ?? false;
 
-    if (!isValid) return;
+    if (!isValid || _isLoading) return;
 
-    Navigator.pushReplacementNamed(
-      context,
-      AppRoutes.home,
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final result = await AuthService.login(
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+      );
+
+      if (!mounted) return;
+
+      if (result['success'] == true) {
+        Navigator.pushReplacementNamed(
+          context,
+          AppRoutes.home,
+        );
+      } else {
+        _showError(
+          result['message'] ?? 'Login gagal.',
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      _showError(
+        e.toString().replaceFirst('Exception: ', ''),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
+    }
+  }
+
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: Colors.red.shade700,
+      ),
     );
   }
 
@@ -154,6 +197,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             controller: _emailController,
                             keyboardType: TextInputType.emailAddress,
                             textInputAction: TextInputAction.next,
+                            enabled: !_isLoading,
                             decoration: const InputDecoration(
                               labelText: 'Email',
                               hintText: 'nama@email.com',
@@ -168,6 +212,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           TextFormField(
                             controller: _passwordController,
                             obscureText: _obscurePassword,
+                            enabled: !_isLoading,
                             textInputAction: TextInputAction.done,
                             onFieldSubmitted: (_) => _submit(),
                             decoration: InputDecoration(
@@ -181,11 +226,14 @@ class _LoginScreenState extends State<LoginScreen> {
                                 tooltip: _obscurePassword
                                     ? 'Tampilkan password'
                                     : 'Sembunyikan password',
-                                onPressed: () {
-                                  setState(() {
-                                    _obscurePassword = !_obscurePassword;
-                                  });
-                                },
+                                onPressed: _isLoading
+                                    ? null
+                                    : () {
+                                        setState(() {
+                                          _obscurePassword =
+                                              !_obscurePassword;
+                                        });
+                                      },
                                 icon: Icon(
                                   _obscurePassword
                                       ? Icons.visibility_outlined
@@ -201,12 +249,23 @@ class _LoginScreenState extends State<LoginScreen> {
                           SizedBox(
                             height: 52,
                             child: FilledButton.icon(
-                              onPressed: _submit,
-                              icon: const Icon(
-                                Icons.login_rounded,
-                                size: 20,
+                              onPressed: _isLoading ? null : _submit,
+                              icon: _isLoading
+                                  ? const SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.login_rounded,
+                                      size: 20,
+                                    ),
+                              label: Text(
+                                _isLoading ? 'Memproses...' : 'Masuk',
                               ),
-                              label: const Text('Masuk'),
                               style: FilledButton.styleFrom(
                                 backgroundColor: AppColors.ink,
                                 foregroundColor: Colors.white,

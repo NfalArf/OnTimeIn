@@ -1,20 +1,60 @@
+
 import '../models/course.dart';
+import '../services/course_api.dart';
+import '../services/course_api_service.dart';
 import 'app_data_repository.dart';
 
 class CourseRepository {
-  CourseRepository({AppDataRepository? dataRepository})
-    : _dataRepository = dataRepository ?? AppDataRepository.instance;
+  CourseRepository({
+    AppDataRepository? dataRepository,
+    CourseApi? courseApi,
+  }) : _dataRepository = dataRepository ?? AppDataRepository.instance,
+       _courseApi = courseApi ?? CourseApiService();
 
   final AppDataRepository _dataRepository;
+  final CourseApi _courseApi;
 
-  Future<void> initialize() => _dataRepository.initialize();
+  List<Course> _courses = [];
+  bool _isInitialized = false;
 
-  List<Course> getCourses() => _dataRepository.courses;
+  Future<void> initialize() async {
+    if (_isInitialized) return;
 
-  Future<void> addCourse(Course course) => _dataRepository.addCourse(course);
+    await _dataRepository.initialize();
 
-  Future<void> updateCourse(Course updatedCourse) =>
-      _dataRepository.updateCourse(updatedCourse);
+    final courses = await _courseApi.fetchCourses();
 
-  Future<void> deleteCourse(String id) => _dataRepository.deleteCourse(id);
+    _courses = courses;
+    _isInitialized = true;
+  }
+
+  List<Course> getCourses() => List.unmodifiable(_courses);
+
+  Future<void> addCourse(Course course) async {
+    final createdCourse = await _courseApi.addCourse(course);
+
+    _courses = [..._courses, createdCourse];
+  }
+
+  Future<void> updateCourse(Course updatedCourse) async {
+    await _courseApi.updateCourse(updatedCourse);
+
+    final index = _courses.indexWhere(
+      (course) => course.id == updatedCourse.id,
+    );
+
+    if (index == -1) {
+      throw StateError(
+        'Mata kuliah ${updatedCourse.id} tidak ditemukan.',
+      );
+    }
+
+    _courses[index] = updatedCourse;
+  }
+
+  Future<void> deleteCourse(String id) async {
+    await _courseApi.deleteCourse(id);
+
+    _courses = _courses.where((course) => course.id != id).toList();
+  }
 }
