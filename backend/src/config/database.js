@@ -9,6 +9,9 @@ const db = mysql.createPool({
   password: process.env.TIDB_PASSWORD,
   database: process.env.TIDB_DATABASE,
 
+  // Gunakan UTC untuk konversi tanggal MySQL2
+  timezone: 'Z',
+
   ssl: {
     minVersion: 'TLSv1.2',
   },

@@ -1,27 +1,62 @@
 
 import db from '../config/database.js';
 
+const MAX_NOTE_LENGTH = 5000;
+const VALID_PRIORITIES = ['high', 'medium', 'normal'];
+
+// Memvalidasi dan mengonversi deadline UTC ke format MySQL DATETIME
+const parseDeadline = (value) => {
+  if (
+    typeof value !== 'string' ||
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value)
+  ) {
+    return null;
+  }
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+
+  // DATETIME TiDB menyimpan UTC tanpa penanda zona waktu.
+  // Kolom deadline saat ini memiliki presisi detik.
+  return date.toISOString().slice(0, 19).replace('T', ' ');
+};
+
+const isValidTaskBody = (body) => {
+  return (
+    body !== null &&
+    typeof body === 'object' &&
+    !Array.isArray(body)
+  );
+};
+
+const getTaskQuery = `
+  SELECT
+    t.id,
+    t.course_id,
+    c.name AS course,
+    t.title,
+    t.deadline,
+    t.priority,
+    t.is_completed,
+    t.note,
+    t.created_at,
+    t.updated_at
+  FROM tasks t
+  INNER JOIN courses c
+    ON t.course_id = c.id
+    AND t.user_id = c.user_id
+`;
+
 // ==========================================
 // GET: Mengambil seluruh tugas pengguna
 // ==========================================
 export const getTasks = async (req, res) => {
   try {
     const [tasks] = await db.query(
-      `SELECT
-         t.id,
-         t.course_id,
-         c.name AS course,
-         t.title,
-         t.deadline,
-         t.priority,
-         t.is_completed,
-         t.note,
-         t.created_at,
-         t.updated_at
-       FROM tasks t
-       INNER JOIN courses c
-         ON t.course_id = c.id
-         AND t.user_id = c.user_id
+      `${getTaskQuery}
        WHERE t.user_id = ?
        ORDER BY t.deadline ASC`,
       [req.user.id]
@@ -42,12 +77,18 @@ export const getTasks = async (req, res) => {
   }
 };
 
-
 // ==========================================
 // POST: Menambahkan tugas
 // ==========================================
 export const createTask = async (req, res) => {
   try {
+    if (!isValidTaskBody(req.body)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Format data tugas tidak valid.',
+      });
+    }
+
     const {
       course_id,
       title,
@@ -56,15 +97,12 @@ export const createTask = async (req, res) => {
       note = '',
     } = req.body;
 
-    // Validasi input
     if (
       typeof course_id !== 'string' ||
       !course_id.trim() ||
       typeof title !== 'string' ||
       !title.trim() ||
-      typeof deadline !== 'string' ||
-      !deadline.trim() ||
-      !['high', 'medium', 'normal'].includes(priority) ||
+      !VALID_PRIORITIES.includes(priority) ||
       typeof note !== 'string'
     ) {
       return res.status(400).json({
@@ -74,6 +112,8 @@ export const createTask = async (req, res) => {
     }
 
     const taskTitle = title.trim();
+    const taskNote = note.trim();
+    const parsedDeadline = parseDeadline(deadline);
 
     if (taskTitle.length > 200) {
       return res.status(400).json({
@@ -82,13 +122,17 @@ export const createTask = async (req, res) => {
       });
     }
 
-    // Validasi format dan tanggal deadline
-    const parsedDeadline = new Date(deadline);
-
-    if (Number.isNaN(parsedDeadline.getTime())) {
+    if (taskNote.length > MAX_NOTE_LENGTH) {
       return res.status(400).json({
         success: false,
-        message: 'Format deadline tidak valid.',
+        message: `Catatan maksimal ${MAX_NOTE_LENGTH} karakter.`,
+      });
+    }
+
+    if (!parsedDeadline) {
+      return res.status(400).json({
+        success: false,
+        message: 'Deadline harus menggunakan format ISO 8601 UTC.',
       });
     }
 
@@ -97,7 +141,7 @@ export const createTask = async (req, res) => {
       `SELECT id
        FROM courses
        WHERE id = ? AND user_id = ?`,
-      [course_id, req.user.id]
+      [course_id.trim(), req.user.id]
     );
 
     if (courses.length === 0) {
@@ -107,38 +151,22 @@ export const createTask = async (req, res) => {
       });
     }
 
-    // Simpan tugas
     const [result] = await db.query(
       `INSERT INTO tasks
        (user_id, course_id, title, deadline, priority, note)
        VALUES (?, ?, ?, ?, ?, ?)`,
       [
         req.user.id,
-        course_id,
+        course_id.trim(),
         taskTitle,
         parsedDeadline,
         priority,
-        note.trim(),
+        taskNote,
       ]
     );
 
-    // Ambil kembali tugas yang baru dibuat
     const [tasks] = await db.query(
-      `SELECT
-         t.id,
-         t.course_id,
-         c.name AS course,
-         t.title,
-         t.deadline,
-         t.priority,
-         t.is_completed,
-         t.note,
-         t.created_at,
-         t.updated_at
-       FROM tasks t
-       INNER JOIN courses c
-         ON t.course_id = c.id
-         AND t.user_id = c.user_id
+      `${getTaskQuery}
        WHERE t.id = ? AND t.user_id = ?`,
       [result.insertId, req.user.id]
     );
@@ -158,13 +186,27 @@ export const createTask = async (req, res) => {
   }
 };
 
-
 // ==========================================
 // PUT: Memperbarui tugas
 // ==========================================
 export const updateTask = async (req, res) => {
   try {
+    if (!isValidTaskBody(req.body)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Format data tugas tidak valid.',
+      });
+    }
+
     const { id } = req.params;
+
+    if (!/^\d+$/.test(id) || !Number.isSafeInteger(Number(id)) || Number(id) <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'ID tugas tidak valid.',
+      });
+    }
+
     const {
       course_id,
       title,
@@ -174,15 +216,12 @@ export const updateTask = async (req, res) => {
       note = '',
     } = req.body;
 
-    // Validasi input
     if (
       typeof course_id !== 'string' ||
       !course_id.trim() ||
       typeof title !== 'string' ||
       !title.trim() ||
-      typeof deadline !== 'string' ||
-      !deadline.trim() ||
-      !['high', 'medium', 'normal'].includes(priority) ||
+      !VALID_PRIORITIES.includes(priority) ||
       typeof is_completed !== 'boolean' ||
       typeof note !== 'string'
     ) {
@@ -193,6 +232,8 @@ export const updateTask = async (req, res) => {
     }
 
     const taskTitle = title.trim();
+    const taskNote = note.trim();
+    const parsedDeadline = parseDeadline(deadline);
 
     if (taskTitle.length > 200) {
       return res.status(400).json({
@@ -201,12 +242,17 @@ export const updateTask = async (req, res) => {
       });
     }
 
-    const parsedDeadline = new Date(deadline);
-
-    if (Number.isNaN(parsedDeadline.getTime())) {
+    if (taskNote.length > MAX_NOTE_LENGTH) {
       return res.status(400).json({
         success: false,
-        message: 'Format deadline tidak valid.',
+        message: `Catatan maksimal ${MAX_NOTE_LENGTH} karakter.`,
+      });
+    }
+
+    if (!parsedDeadline) {
+      return res.status(400).json({
+        success: false,
+        message: 'Deadline harus menggunakan format ISO 8601 UTC.',
       });
     }
 
@@ -230,7 +276,7 @@ export const updateTask = async (req, res) => {
       `SELECT id
        FROM courses
        WHERE id = ? AND user_id = ?`,
-      [course_id, req.user.id]
+      [course_id.trim(), req.user.id]
     );
 
     if (courses.length === 0) {
@@ -250,12 +296,12 @@ export const updateTask = async (req, res) => {
            note = ?
        WHERE id = ? AND user_id = ?`,
       [
-        course_id,
+        course_id.trim(),
         taskTitle,
         parsedDeadline,
         priority,
         is_completed,
-        note.trim(),
+        taskNote,
         id,
         req.user.id,
       ]
@@ -275,14 +321,19 @@ export const updateTask = async (req, res) => {
   }
 };
 
-
-
- // ==========================================
- // DELETE: Menghapus tugas
- // ==========================================
+// ==========================================
+// DELETE: Menghapus tugas
+// ==========================================
 export const deleteTask = async (req, res) => {
   try {
     const { id } = req.params;
+
+    if (!/^\d+$/.test(id) || !Number.isSafeInteger(Number(id)) || Number(id) <= 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'ID tugas tidak valid.',
+      });
+    }
 
     const [result] = await db.query(
       `DELETE FROM tasks

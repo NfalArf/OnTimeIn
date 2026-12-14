@@ -74,7 +74,10 @@ class AuthService {
     final result = _handleResponse(response);
 
     // Simpan JWT jika login berhasil.
-    final token = result['token'];
+final data = result['data'];
+final token = data is Map<String, dynamic>
+    ? data['token']
+    : null;
 
     if (response.statusCode >= 200 &&
         response.statusCode < 300 &&

@@ -113,6 +113,7 @@ export const register = async (req, res) => {
 // ==========================================
 // LOGIN
 // ==========================================
+
 export const login = async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -206,6 +207,9 @@ export const login = async (req, res) => {
 };
 
 
+// ==========================================
+// GET PROFILE
+// ==========================================
 export const getMe = async (req, res) => {
   try {
     const [users] = await db.execute(
@@ -228,6 +232,7 @@ export const getMe = async (req, res) => {
       message: 'Data pengguna berhasil diambil.',
       data: users[0],
     });
+
   } catch (error) {
     console.error('Get profile error:', error.message);
 
