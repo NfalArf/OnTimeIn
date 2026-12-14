@@ -68,7 +68,9 @@ class AppRoutes {
 
       case catatanForm:
         return MaterialPageRoute<String>(
-          builder: (_) => const CatatanFormScreen(),
+          builder: (_) => CatatanFormScreen(
+            initialNote: settings.arguments as String? ?? '',
+          ),
           settings: settings,
         );
 

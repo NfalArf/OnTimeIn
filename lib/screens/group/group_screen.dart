@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../data/group_repository.dart';
 import '../../models/group_session.dart';
@@ -172,18 +172,20 @@ class _GroupScreenState extends State<GroupScreen> {
     }
   }
 
-  void _shareSession(GroupSession session) {
-    Clipboard.setData(ClipboardData(text: session.shareableInvitationText));
-
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Undangan disalin! Siap dikirim ke WhatsApp / grup kelompok.',
+  Future<void> _shareSession(GroupSession session) async {
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          text: session.shareableInvitationText,
+          subject: 'Undangan ${session.title}',
         ),
-        duration: Duration(seconds: 3),
-      ),
-    );
+      );
+    } on Exception catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal membagikan undangan: $error')),
+      );
+    }
   }
 
   void _quickRsvp(GroupSession session, RsvpStatus status) {

@@ -6,3 +6,6 @@ Future<String?> readStoredData(String? overridePath) =>
 
 Future<void> writeStoredData(String data, String? overridePath) =>
     platform.writeStoredData(data, overridePath);
+
+Future<void> clearStoredData(String? overridePath) =>
+    platform.clearStoredData(overridePath);

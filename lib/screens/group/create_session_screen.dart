@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:geolocator/geolocator.dart';
 
 import '../../models/group_session.dart';
 import '../../models/task.dart';
@@ -174,26 +175,50 @@ class _CreateSessionScreenState extends State<CreateSessionScreen> {
 
   Future<void> _getCurrentGpsLocation() async {
     setState(() => _isGettingGps = true);
-    await Future.delayed(const Duration(milliseconds: 700));
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        throw Exception('Aktifkan layanan lokasi perangkat terlebih dahulu.');
+      }
 
-    if (!mounted) return;
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied) {
+        throw Exception('Izin lokasi ditolak.');
+      }
+      if (permission == LocationPermission.deniedForever) {
+        throw Exception(
+          'Izin lokasi ditolak permanen. Aktifkan dari pengaturan aplikasi.',
+        );
+      }
 
-    // Koordinat simulasi GPS kampus (Universitas Andalas)
-    setState(() {
-      _latitudeController.text = '-0.9144';
-      _longitudeController.text = '100.4661';
-      _addressController.text =
-          'Kampus Limau Manis, Padang (Sinyal GPS Akurat)';
-      _isGettingGps = false;
-    });
+      final position = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          accuracy: LocationAccuracy.high,
+          timeLimit: Duration(seconds: 15),
+        ),
+      );
+      if (!mounted) return;
 
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Titik GPS berhasil diperbarui via sensor perangkat!'),
-        duration: Duration(seconds: 2),
-      ),
-    );
+      setState(() {
+        _locationNameController.text = 'Titik GPS Saat Ini';
+        _latitudeController.text = position.latitude.toStringAsFixed(6);
+        _longitudeController.text = position.longitude.toStringAsFixed(6);
+        _addressController.text =
+            'Koordinat perangkat saat ini '
+            '(${position.latitude.toStringAsFixed(6)}, '
+            '${position.longitude.toStringAsFixed(6)})';
+      });
+    } on Exception catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal mendapatkan lokasi GPS: $error')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isGettingGps = false);
+    }
   }
 
   Future<void> _pickDate() async {
@@ -634,7 +659,7 @@ class _CreateSessionScreenState extends State<CreateSessionScreen> {
 
             // ================= TITIK KUMPUL & GPS / MAPS (FR-10) =================
             _buildSectionCard(
-              title: 'Lokasi Titik Kumpul & Maps (FR-10)',
+              title: 'Lokasi Titik Kumpul & Maps',
               icon: Icons.location_on_rounded,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -687,7 +712,7 @@ class _CreateSessionScreenState extends State<CreateSessionScreen> {
                     label: Text(
                       _isGettingGps
                           ? 'Mendeteksi Titik GPS...'
-                          : 'Gunakan Titik GPS Kampus Saat Ini',
+                          : 'Gunakan Lokasi GPS Perangkat',
                     ),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: AppColors.primary,
@@ -771,7 +796,7 @@ class _CreateSessionScreenState extends State<CreateSessionScreen> {
 
             // ================= UNDANGAN & ANGGOTA (FR-11) =================
             _buildSectionCard(
-              title: 'Anggota Kelompok & Undangan (FR-11)',
+              title: 'Anggota Kelompok & Undangan',
               icon: Icons.groups_rounded,
               action: TextButton.icon(
                 onPressed: _showAddMemberDialog,

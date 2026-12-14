@@ -293,7 +293,8 @@ class GroupSession {
 
     final memberSummary = members.isEmpty
         ? ''
-        : '\n\nAnggota (${members.length}):\n${members.map((m) => '• ${m.name} (${m.role}) - [${m.rsvpStatus.label}]').join('\n')}';
+        : '\n\nAnggota (${members.length}):\n'
+              '${members.map((m) => '• ${m.name} (${m.role}) - [${m.rsvpStatus.label}]').join('\n')}';
 
     return '''
 📌 UNDANGAN SESI KUMPUL KELOMPOK

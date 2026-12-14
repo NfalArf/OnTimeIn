@@ -16,6 +16,13 @@ Future<void> writeStoredData(String data, String? overridePath) async {
   await temporaryFile.rename(file.path);
 }
 
+Future<void> clearStoredData(String? overridePath) async {
+  final file = await _storageFile(overridePath);
+  if (await file.exists()) {
+    await file.delete();
+  }
+}
+
 Future<File> _storageFile(String? overridePath) async {
   if (overridePath != null) return File(overridePath);
   final directory = await getApplicationSupportDirectory();

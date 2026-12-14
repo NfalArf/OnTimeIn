@@ -18,6 +18,12 @@ class Course {
     userId: json['userId'] as String?,
   );
 
+  factory Course.fromApiJson(Map<String, dynamic> json) => Course(
+  id: json['id'] as String,
+  name: json['name'] as String,
+  semester: (json['semester'] as num).toInt(),
+);
+
   Map<String, Object?> toJson() => {
     'id': id,
     'name': name,

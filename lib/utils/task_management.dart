@@ -1,4 +1,5 @@
 import '../models/task.dart';
+import 'task_date_windows.dart';
 
 class TaskManagement {
   TaskManagement._();
@@ -21,12 +22,33 @@ class TaskManagement {
     Iterable<Task> tasks, {
     String? course,
     bool? isCompleted,
+    TaskPriority? priority,
+    DateTime? now,
   }) {
-    final filtered = tasks.where((task) {
-      return (course == null || task.course == course) &&
-          (isCompleted == null || task.isCompleted == isCompleted);
-    }).toList()
-      ..sort((first, second) => first.deadline.compareTo(second.deadline));
+    final filtered =
+        tasks.where((task) {
+            return (course == null || task.course == course) &&
+                (isCompleted == null || task.isCompleted == isCompleted) &&
+                (priority == null || priorityFor(task, now: now) == priority);
+          }).toList()
+          ..sort((first, second) => first.deadline.compareTo(second.deadline));
     return filtered;
+  }
+
+  static String? deadlineIndicator(Task task, {DateTime? now}) {
+    if (task.isCompleted) return null;
+
+    final currentTime = now ?? DateTime.now();
+    if (task.deadline.isBefore(currentTime)) return 'Terlambat';
+
+    final daysUntilDeadline = TaskDateWindows.dateOnly(task.deadline)
+        .difference(TaskDateWindows.dateOnly(currentTime))
+        .inDays;
+    return switch (daysUntilDeadline) {
+      0 => 'Deadline hari ini',
+      1 => 'Deadline besok',
+      2 || 3 => '$daysUntilDeadline hari lagi',
+      _ => null,
+    };
   }
 }

@@ -22,6 +22,8 @@ class TaskCard extends StatelessWidget {
     this.onScratchpadDelete,
     this.onFocusTap,
     this.onVoiceNoteTap,
+    this.showTaskStatus = false,
+    this.showDeadlineStatus = false,
   });
 
   final Task task;
@@ -34,6 +36,8 @@ class TaskCard extends StatelessWidget {
   final VoidCallback? onScratchpadDelete;
   final VoidCallback? onFocusTap;
   final VoidCallback? onVoiceNoteTap;
+  final bool showTaskStatus;
+  final bool showDeadlineStatus;
 
   String _formatDeadline(DateTime deadline) {
     final day = deadline.day.toString().padLeft(2, '0');
@@ -102,6 +106,9 @@ class TaskCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final priority = _priorityStyle(TaskManagement.priorityFor(task));
+    final deadlineIndicator = showDeadlineStatus
+        ? TaskManagement.deadlineIndicator(task)
+        : null;
 
     return AnimatedOpacity(
       duration: const Duration(milliseconds: 200),
@@ -152,6 +159,27 @@ class TaskCard extends StatelessWidget {
                       ),
                       const SizedBox(height: AppSpacing.xs),
                       Text(task.course, style: AppTextStyles.caption),
+                      if (showTaskStatus) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        Row(
+                          children: [
+                            Icon(
+                              task.isCompleted
+                                  ? Icons.check_circle_outline_rounded
+                                  : Icons.radio_button_unchecked_rounded,
+                              size: 14,
+                              color: task.isCompleted
+                                  ? AppColors.success
+                                  : AppColors.mutedInk,
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Text(
+                              task.isCompleted ? 'Selesai' : 'Belum selesai',
+                              style: AppTextStyles.caption,
+                            ),
+                          ],
+                        ),
+                      ],
                       const SizedBox(height: AppSpacing.md),
                       Row(
                         children: [
@@ -177,6 +205,37 @@ class TaskCard extends StatelessWidget {
                           ),
                         ],
                       ),
+                      if (deadlineIndicator case final indicator?) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        Row(
+                          children: [
+                            Icon(
+                              indicator == 'Terlambat' ||
+                                      indicator == 'Deadline hari ini'
+                                  ? Icons.warning_amber_rounded
+                                  : Icons.info_outline_rounded,
+                              size: 14,
+                              color:
+                                  indicator == 'Terlambat' ||
+                                      indicator == 'Deadline hari ini'
+                                  ? AppColors.coral
+                                  : AppColors.amber,
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
+                            Text(
+                              indicator,
+                              style: AppTextStyles.caption.copyWith(
+                                color:
+                                    indicator == 'Terlambat' ||
+                                        indicator == 'Deadline hari ini'
+                                    ? AppColors.coral
+                                    : const Color(0xFF9B6A00),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                       if (task.scratchpad case final scratchpad?
                           when scratchpad.hasContent) ...[
                         const SizedBox(height: AppSpacing.md),

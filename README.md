@@ -18,9 +18,28 @@ Tasks and courses are stored together as JSON. Native apps use the application's
 support directory; the Web app uses browser `localStorage`, scoped to the
 current browser origin and not synced with native app data. The repository
 loads this data when the app starts and preserves task IDs, completion status,
-deadline, course, attachment path, scratchpad, and focus logs. Task photos are
-stored separately in the app's private directory on native platforms; the saved
-path is kept with the task.
+deadline, course, attachment path, notes, scratchpad, focus logs, and voice-note
+metadata. Task photos and voice recordings are stored separately in the app's
+private directory on native platforms; the saved path is kept with the task.
+
+Group sessions and RSVP data currently use an in-memory repository and are not
+synced between devices or retained after the app process is restarted.
+Invitations open the platform share sheet; they are not sent by an application
+backend. The task/course repository boundary and task JSON model are the local
+implementation to replace or adapt when a remote database is introduced.
+Group-session data still needs its own persistent repository. Device file paths
+for photos and recordings will need to be replaced with uploaded storage URLs
+for cross-device access.
+
+## Device integrations
+
+The group-session form requests foreground location permission and reads the
+device's current GPS coordinates. The Android home-screen widget is registered
+as an Android App Widget and receives its task summary from the Flutter app
+whenever task data is loaded or changed. Add it from the Android launcher's
+widget picker; tapping it opens OnTimeIn. Voice recording and playback require
+microphone permission and are available in the native Android/iOS apps, not
+the Web app.
 
 The initial sample tasks use deadlines relative to the first app launch. Course
 deletion is prevented while a task still refers to that course. Renaming a

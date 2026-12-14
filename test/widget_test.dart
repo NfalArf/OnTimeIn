@@ -1,41 +1,29 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:OnTimeIn/models/course.dart';
-import 'package:OnTimeIn/main.dart';
-import 'package:OnTimeIn/models/task.dart';
-import 'package:OnTimeIn/widgets/task_card.dart';
+import 'package:ontimein/models/course.dart';
+import 'package:ontimein/models/task.dart';
+import 'package:ontimein/widgets/task_card.dart';
+import 'package:ontimein/utils/time_greeting.dart';
 
 import 'support/fake_task_reminder_service.dart';
 import 'support/in_memory_app_data.dart';
 
-Future<InMemoryAppData> _signIn(WidgetTester tester) async {
-  final appData = InMemoryAppData.create();
+Future<InMemoryAppData> _openHome(WidgetTester tester) async {
+  final appData = createHomeAppData();
   await tester.pumpWidget(
-    OnTimeInApp(
-      dataRepository: appData.repository,
-      reminderService: FakeTaskReminderService(),
-    ),
+    buildHomeTestApp(appData, reminderService: FakeTaskReminderService()),
   );
-  await tester.enterText(
-    find.byType(TextFormField).at(0),
-    'student@example.com',
-  );
-  await tester.enterText(find.byType(TextFormField).at(1), 'password123');
-  await tester.ensureVisible(find.text('Masuk'));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text('Masuk'));
-  await tester.pump(const Duration(seconds: 2));
   await tester.pumpAndSettle();
   return appData;
 }
 
 void main() {
   testWidgets('renders the OnTimeIn home screen', (WidgetTester tester) async {
-    final appData = await _signIn(tester);
+    final appData = await _openHome(tester);
     addTearDown(appData.dispose);
 
-    expect(find.text('Good Morning, Sir'), findsOneWidget);
+    expect(find.text(TimeGreeting.forDateTime(DateTime.now())), findsOneWidget);
     expect(find.text("Let's get your tasks done."), findsOneWidget);
     expect(find.text('Add Task'), findsOneWidget);
     expect(find.byType(NavigationBar), findsOneWidget);
@@ -51,7 +39,7 @@ void main() {
   testWidgets('voice note action opens its dedicated page', (
     WidgetTester tester,
   ) async {
-    final appData = await _signIn(tester);
+    final appData = await _openHome(tester);
     addTearDown(appData.dispose);
 
     await tester.drag(find.byType(ListView).first, const Offset(0, -700));
@@ -65,10 +53,32 @@ void main() {
     expect(find.text('Tugas ini'), findsOneWidget);
   });
 
+  testWidgets('Tasks and Profile tabs show their available features', (
+    WidgetTester tester,
+  ) async {
+    final appData = await _openHome(tester);
+    addTearDown(appData.dispose);
+
+    await tester.tap(find.byIcon(Icons.checklist_outlined));
+    await tester.pumpAndSettle();
+
+    expect(find.text('All Tasks'), findsOneWidget);
+    expect(find.text('Prioritas'), findsOneWidget);
+    expect(find.text('Mobile Programming Assignment'), findsOneWidget);
+
+    await tester.tap(find.text('Profile').last);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Profil'), findsOneWidget);
+    await tester.drag(find.byType(ListView).last, const Offset(0, -700));
+    await tester.pumpAndSettle();
+    expect(find.text('Pengingat'), findsOneWidget);
+  });
+
   testWidgets('can mark an upcoming task as completed', (
     WidgetTester tester,
   ) async {
-    final appData = await _signIn(tester);
+    final appData = await _openHome(tester);
     addTearDown(appData.dispose);
 
     await tester.drag(find.byType(ListView).first, const Offset(0, -700));
@@ -115,20 +125,8 @@ void main() {
     addTearDown(appData.dispose);
     final reminders = FakeTaskReminderService();
     await tester.pumpWidget(
-      OnTimeInApp(
-        dataRepository: appData.repository,
-        reminderService: reminders,
-      ),
+      buildHomeTestApp(appData, reminderService: reminders),
     );
-    await tester.enterText(
-      find.byType(TextFormField).at(0),
-      'student@example.com',
-    );
-    await tester.enterText(find.byType(TextFormField).at(1), 'password123');
-    await tester.ensureVisible(find.text('Masuk'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Masuk'));
-    await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
 
     await tester.drag(find.byType(ListView).first, const Offset(0, -350));

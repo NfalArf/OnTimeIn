@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../data/group_repository.dart';
 import '../../models/group_session.dart';
@@ -106,22 +106,25 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
         _session.id,
       );
       GroupRepository.instance.deleteSession(_session.id);
+      if (!mounted) return;
       Navigator.pop(context, true);
     }
   }
 
-  void _shareInvitation() {
-    Clipboard.setData(ClipboardData(text: _session.shareableInvitationText));
-
-    ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Teks undangan pertemuan disalin ke clipboard! Siap dibagikan ke WhatsApp / grup chat.',
+  Future<void> _shareInvitation() async {
+    try {
+      await SharePlus.instance.share(
+        ShareParams(
+          text: _session.shareableInvitationText,
+          subject: 'Undangan ${_session.title}',
         ),
-        duration: Duration(seconds: 3),
-      ),
-    );
+      );
+    } on Exception catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Gagal membagikan undangan: $error')),
+      );
+    }
   }
 
   void _showAddMemberDialog() {
@@ -455,14 +458,14 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
           const SizedBox(height: AppSpacing.lg),
 
           // ================= LOKASI & PETA GPS (FR-10) =================
-          _buildSectionHeader('Titik Kumpul & Lokasi Maps (FR-10)'),
+          _buildSectionHeader('Titik Kumpul & Lokasi Maps'),
           const SizedBox(height: AppSpacing.sm),
           CampusMapPreview(location: effectiveLocation),
 
           const SizedBox(height: AppSpacing.xl),
 
           // ================= KONFIRMASI KEHADIRAN / RSVP (FR-11) =================
-          _buildSectionHeader('Konfirmasi Kehadiran / RSVP (FR-11)'),
+          _buildSectionHeader('Konfirmasi Kehadiran / RSVP'),
           const SizedBox(height: AppSpacing.sm),
 
           // Card Konfirmasi Saya
@@ -728,7 +731,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
           const SizedBox(height: AppSpacing.xl),
 
           // ================= PENGINGAT & NOTIFIKASI (FR-12) =================
-          _buildSectionHeader('Notifikasi & Pengingat Sesi (FR-12)'),
+          _buildSectionHeader('Notifikasi & Pengingat Sesi'),
           const SizedBox(height: AppSpacing.sm),
           Container(
             padding: const EdgeInsets.all(AppSpacing.lg),

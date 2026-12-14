@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
@@ -24,18 +26,30 @@ import 'add_task_screen.dart';
 import 'courses.screen.dart';
 import '../data/course_repository.dart';
 import '../services/notification_service.dart';
+import '../services/home_widget_sync_service.dart';
 import '../services/task_attachment_service.dart';
+import '../services/voice_note_storage.dart';
 import '../utils/task_date_windows.dart';
+import '../utils/time_greeting.dart';
 import 'focus_timer_screen.dart';
 import 'scratchpad_screen.dart';
 import 'voice_note_screen.dart';
 import 'group/group_screen.dart';
+import 'profile_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, this.dataRepository, this.reminderService});
+  const HomeScreen({
+    super.key,
+    this.dataRepository,
+    this.reminderService,
+    this.taskRepository,
+    this.courseRepository,
+  });
 
   final AppDataRepository? dataRepository;
   final TaskReminderService? reminderService;
+  final TaskRepository? taskRepository;
+  final CourseRepository? courseRepository;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -47,17 +61,19 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   );
 
   int _selectedIndex = 0;
+  Timer? _greetingRefreshTimer;
 
   late final AppDataRepository _dataRepository =
       widget.dataRepository ?? AppDataRepository.instance;
-  late final TaskRepository _repository = TaskRepository(
-    dataRepository: _dataRepository,
-  );
-  late final CourseRepository _courseRepository = CourseRepository(
-    dataRepository: _dataRepository,
-  );
+  late final TaskRepository _repository =
+      widget.taskRepository ?? TaskRepository();
+  late final CourseRepository _courseRepository =
+      widget.courseRepository ??
+      CourseRepository(dataRepository: _dataRepository);
   late final TaskReminderService _reminderService =
       widget.reminderService ?? NotificationService.instance;
+  final HomeWidgetSyncService _widgetSyncService =
+      AndroidHomeWidgetSyncService();
 
   List<Task> _tasks = [];
 
@@ -76,6 +92,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _widgetActionChannel.setMethodCallHandler(_handleHomeWidgetMethodCall);
+    _scheduleGreetingRefresh();
     _loadTasks();
   }
 
@@ -84,21 +101,28 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _widgetActionChannel.setMethodCallHandler(null);
     _activeFocusSession?.dispose();
+    _greetingRefreshTimer?.cancel();
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _loadTasks();
+    if (state == AppLifecycleState.resumed) {
+      _scheduleGreetingRefresh();
+      _loadTasks();
+      setState(() {});
+    }
   }
 
   Future<void> _loadTasks() async {
+    if (!mounted) return;
     setState(() {
       _isLoading = true;
       _errorMessage = null;
     });
 
     try {
+      await _courseRepository.initialize();
       final tasks = await _repository.fetchTasks();
 
       if (!mounted) return;
@@ -187,16 +211,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   Future<void> _addTask() async {
     if (!mounted) return;
 
+    final courses = _courseRepository.getCourses();
+    if (courses.isEmpty) {
+      _showMessage('Tambahkan mata kuliah terlebih dahulu.');
+      return;
+    }
+
     final newTask = await Navigator.push<Task>(
       context,
-      MaterialPageRoute<Task>(
-        builder: (_) => AddTaskScreen(courseNames: _courseNames),
-      ),
+      MaterialPageRoute<Task>(builder: (_) => AddTaskScreen(courses: courses)),
     );
 
     if (!mounted || newTask == null) return;
 
     late Task taskWithId;
+
     try {
       taskWithId = await _repository.addTask(newTask);
     } on Exception catch (error) {
@@ -205,10 +234,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
 
     if (!mounted) return;
+
     setState(() {
       _tasks.add(taskWithId);
       _tasks.sort((a, b) => a.deadline.compareTo(b.deadline));
     });
+
     await _refreshHomeWidget();
     await _refreshReminders();
 
@@ -247,26 +278,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (mounted) setState(() => _selectedIndex = index);
   }
 
-  Future<void> _openAllTasks() async {
+  void _openAllTasks() {
     if (!mounted) return;
-
-    Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => AllTasksScreen(
-          tasks: _tasks,
-          courseNames: _courseNames,
-          onTaskChanged: (oldTask, updatedTask) async {
-            await _updateTask(
-              updatedTask.copyWith(id: oldTask.id),
-              previousTask: oldTask,
-            );
-          },
-          onTaskTap: _openTaskDetail,
-          onTaskDeleted: _deleteTask,
-        ),
-      ),
-    );
+    setState(() => _selectedIndex = 1);
   }
 
   Future<void> _openTaskDetail(Task task) async {
@@ -435,8 +449,10 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     final updatedTask = await Navigator.push<Task>(
       context,
       MaterialPageRoute<Task>(
-        builder: (_) =>
-            AddTaskScreen(initialTask: task, courseNames: _courseNames),
+        builder: (_) => AddTaskScreen(
+          initialTask: task,
+          courses: _courseRepository.getCourses(),
+        ),
       ),
     );
 
@@ -498,6 +514,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     try {
       await _reminderService.cancelReminders(task.id);
       await TaskAttachmentService.deletePhoto(task.attachmentPath);
+      for (final voiceNote in task.voiceNotes) {
+        await VoiceNoteStorage.delete(voiceNote.filePath);
+      }
     } on Exception catch (error) {
       if (mounted) {
         _showMessage('Task dihapus, tetapi pembersihan data gagal: $error');
@@ -580,6 +599,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     } on Exception catch (error) {
       if (mounted) _showMessage('Widget ringkasan gagal diperbarui: $error');
     }
+
+    try {
+      await _widgetSyncService.sync(List<Task>.unmodifiable(_tasks));
+    } on Exception catch (error) {
+      if (mounted) _showMessage('Widget tugas gagal diperbarui: $error');
+    }
   }
 
   @override
@@ -594,7 +619,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                 index: _selectedIndex,
                 children: [
                   _buildHomeContent(),
-                  const _PlaceholderTab(label: 'Tasks'),
+                  AllTasksScreen(
+                    tasks: _tasks,
+                    courseNames: _courseNames,
+                    courses: _courseRepository.getCourses(),
+                    onAddTask: _addTask,
+                    isLoading: _isLoading,
+                    errorMessage: _errorMessage,
+                    onRetry: _loadTasks,
+                    onTaskChanged: (oldTask, updatedTask) async {
+                      await _updateTask(
+                        updatedTask.copyWith(id: oldTask.id),
+                        previousTask: oldTask,
+                      );
+                    },
+                    onTaskTap: _openTaskDetail,
+                    onTaskDeleted: _deleteTask,
+                  ),
                   _buildFocusContent(),
                   CoursesScreen(
                     repository: _courseRepository,
@@ -602,7 +643,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                     onCourseRenamed: _renameCourseOnTasks,
                   ),
                   GroupScreen(tasks: _tasks),
-                  const _PlaceholderTab(label: 'Profile'),
+                  ProfileScreen(reminderService: _reminderService),
                 ],
               ),
             ),
@@ -930,24 +971,23 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Widget _buildHeader() {
+    final greeting = TimeGreeting.forDateTime(DateTime.now());
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Expanded(
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Good Morning, Sir', style: AppTextStyles.heading),
-              SizedBox(height: AppSpacing.sm),
+              Text(greeting, style: AppTextStyles.heading),
+              const SizedBox(height: AppSpacing.sm),
               Text("Let's get your tasks done.", style: AppTextStyles.body),
             ],
           ),
         ),
         IconButton(
-          onPressed: () {
-            _showMessage('Notifications will be connected later.');
-          },
-          tooltip: 'Notifications',
+          onPressed: () => setState(() => _selectedIndex = 5),
+          tooltip: 'Pengaturan notifikasi',
           style: IconButton.styleFrom(
             backgroundColor: AppColors.surface,
             foregroundColor: AppColors.ink,
@@ -959,6 +999,27 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         ),
       ],
     );
+  }
+
+  void _scheduleGreetingRefresh() {
+    _greetingRefreshTimer?.cancel();
+    final now = DateTime.now();
+    final nextHour = switch (now.hour) {
+      < 5 => 5,
+      < 11 => 11,
+      < 15 => 15,
+      < 19 => 19,
+      _ => 5,
+    };
+    var nextRefresh = DateTime(now.year, now.month, now.day, nextHour);
+    if (!nextRefresh.isAfter(now)) {
+      nextRefresh = nextRefresh.add(const Duration(days: 1));
+    }
+    _greetingRefreshTimer = Timer(nextRefresh.difference(now), () {
+      if (!mounted) return;
+      setState(() {});
+      _scheduleGreetingRefresh();
+    });
   }
 }
 
@@ -983,35 +1044,6 @@ class _SectionHeading extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-class _PlaceholderTab extends StatelessWidget {
-  const _PlaceholderTab({required this.label});
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          const Icon(
-            Icons.construction_outlined,
-            size: 38,
-            color: AppColors.primary,
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Text('$label is coming next', style: AppTextStyles.title),
-          const SizedBox(height: AppSpacing.sm),
-          const Text(
-            'This prototype is focused on Home.',
-            style: AppTextStyles.caption,
-          ),
-        ],
-      ),
     );
   }
 }

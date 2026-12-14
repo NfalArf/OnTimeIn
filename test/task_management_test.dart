@@ -1,8 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:OnTimeIn/models/focus_log.dart';
-import 'package:OnTimeIn/models/scratchpad.dart';
-import 'package:OnTimeIn/models/task.dart';
-import 'package:OnTimeIn/utils/task_management.dart';
+import 'package:ontimein/models/focus_log.dart';
+import 'package:ontimein/models/scratchpad.dart';
+import 'package:ontimein/models/task.dart';
+import 'package:ontimein/utils/task_management.dart';
+import 'package:ontimein/models/voice_note.dart';
 
 Task _task({
   required int id,
@@ -87,6 +88,23 @@ void main() {
     expect(TaskManagement.filterAndSort(tasks, course: 'Tidak ada'), isEmpty);
   });
 
+  test('filters by automatically calculated priority', () {
+    final tasks = [
+      _task(id: 1, deadline: now.add(const Duration(hours: 2))),
+      _task(id: 2, deadline: now.add(const Duration(days: 2))),
+      _task(id: 3, deadline: now.add(const Duration(days: 5))),
+    ];
+
+    expect(
+      TaskManagement.filterAndSort(
+        tasks,
+        priority: TaskPriority.medium,
+        now: now,
+      ).map((task) => task.id),
+      [2],
+    );
+  });
+
   test('copying a task edit preserves its ID and Modul 4 data', () {
     const scratchpad = Scratchpad(idea: 'Outline');
     final focusLog = FocusLog(durationSeconds: 120, date: now);
@@ -109,5 +127,42 @@ void main() {
     expect(edited.focusLogs, same(task.focusLogs));
     expect(edited.attachmentPath, task.attachmentPath);
     expect(task.copyWith(clearAttachment: true).attachmentPath, isNull);
+  });
+
+  test('task notes and voice note metadata survive JSON persistence', () {
+    final task = _task(id: 12, deadline: now).copyWith(
+      note: 'Baca instruksi bagian kedua',
+      voiceNotes: [
+        VoiceNote(
+          id: 'voice-1',
+          filePath: '/private/voice_notes/voice-1.m4a',
+          recordedAt: now,
+          durationSeconds: 42,
+        ),
+      ],
+    );
+
+    final restored = Task.fromJson(task.toJson());
+
+    expect(restored.note, 'Baca instruksi bagian kedua');
+    expect(restored.voiceNotes, hasLength(1));
+    expect(restored.voiceNotes.single.id, 'voice-1');
+    expect(
+      restored.voiceNotes.single.filePath,
+      task.voiceNotes.single.filePath,
+    );
+    expect(restored.voiceNotes.single.recordedAt, now);
+    expect(restored.voiceNotes.single.durationSeconds, 42);
+  });
+
+  test('older task data without note or voiceNotes remains readable', () {
+    final legacyTask = _task(id: 13, deadline: now).toJson()
+      ..remove('note')
+      ..remove('voiceNotes');
+
+    final restored = Task.fromJson(legacyTask);
+
+    expect(restored.note, isEmpty);
+    expect(restored.voiceNotes, isEmpty);
   });
 }

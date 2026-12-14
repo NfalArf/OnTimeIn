@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../utils/validators.dart';
 
 class CatatanFormScreen extends StatefulWidget {
-  const CatatanFormScreen({super.key});
+  const CatatanFormScreen({super.key, this.initialNote = ''});
+
+  final String initialNote;
 
   @override
   State<CatatanFormScreen> createState() => _CatatanFormScreenState();
@@ -12,6 +14,12 @@ class CatatanFormScreen extends StatefulWidget {
 class _CatatanFormScreenState extends State<CatatanFormScreen> {
   final _formKey = GlobalKey<FormState>();
   final _catatanController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _catatanController.text = widget.initialNote;
+  }
 
   @override
   void dispose() {

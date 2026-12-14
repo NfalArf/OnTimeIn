@@ -1,14 +1,25 @@
 
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- Internet permission untuk komunikasi dengan backend -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Notification permissions -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Location permissions -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+
+    <!-- Audio permission -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <application
-        android:label="nama_project"
+        android:label="@string/app_name"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
+        android:icon="@mipmap/ic_launcher"
+        android:usesCleartextTraffic="true">
 
         <activity
             android:name=".MainActivity"
@@ -37,6 +48,7 @@
             android:name="flutterEmbedding"
             android:value="2" />
 
+        <!-- Local Notifications -->
         <receiver
             android:exported="false"
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
@@ -63,8 +75,38 @@
                 android:resource="@xml/task_summary_widget_info" />
         </receiver>
 
+        <!-- Home Screen Widget -->
+        <receiver
+            android:name=".OnTimeInWidgetProvider"
+            android:exported="true"
+            android:label="OnTimeIn"
+            android:permission="android.permission.BIND_APPWIDGET">
+
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/ontimein_widget_info" />
+        </receiver>
+
+        <!-- Firebase Messaging -->
+        <meta-data
+            android:name="firebase_messaging_installation_id_enabled"
+            android:value="true" />
+
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notification" />
+
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@android:color/holo_green_dark" />
+
     </application>
 
+    <!-- Queries -->
     <queries>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT" />

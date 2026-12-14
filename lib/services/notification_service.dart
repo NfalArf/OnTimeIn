@@ -1,4 +1,8 @@
+import 'dart:async';
+
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
@@ -9,9 +13,11 @@ import '../utils/reminder_planner.dart';
 abstract interface class TaskReminderService {
   bool get notificationsEnabled;
 
+  Future<bool> requestNotificationPermission();
   Future<void> syncTaskReminders(Task task);
   Future<void> refreshDailyReminders(List<Task> tasks);
   Future<void> cancelReminders(int taskId);
+  Future<void> clearAllReminders();
 }
 
 class NotificationService implements TaskReminderService {
@@ -26,6 +32,52 @@ class NotificationService implements TaskReminderService {
   @override
   bool get notificationsEnabled => _notificationsEnabled;
 
+  // ===================== FIREBASE CLOUD MESSAGING =====================
+
+  GlobalKey<NavigatorState>? navigatorKey;
+  final FirebaseMessaging _messaging = FirebaseMessaging.instance;
+  final ValueNotifier<String?> installationId = ValueNotifier<String?>(null);
+  final ValueNotifier<AuthorizationStatus?> authorizationStatus =
+      ValueNotifier<AuthorizationStatus?>(null);
+  StreamSubscription<String>? _registrationSubscription;
+
+  /// Menginisialisasi Firebase Cloud Messaging, meminta izin, dan mendaftarkan perangkat.
+  Future<void> init(GlobalKey<NavigatorState> navKey) async {
+    navigatorKey = navKey;
+    await _requestPermission();
+    _listenRegistration();
+    await _messaging.register();
+  }
+
+  /// Meminta izin notifikasi dari sistem operasi dan menyimpan status otorisasi.
+  Future<void> _requestPermission() async {
+    final settings = await _messaging.requestPermission();
+    authorizationStatus.value = settings.authorizationStatus;
+    debugPrint('Status izin: ${settings.authorizationStatus}');
+  }
+
+  /// Mendengarkan event registrasi FCM untuk memperoleh Firebase Installation ID.
+  void _listenRegistration() {
+    _registrationSubscription = _messaging.onRegistered.listen(
+      (String id) {
+        installationId.value = id;
+        debugPrint('Firebase Installation ID: $id');
+      },
+      onError: (Object error) {
+        debugPrint('Gagal registrasi ke FCM: $error');
+      },
+    );
+  }
+
+  /// Membersihkan resource stream dan ValueNotifier FCM.
+  void dispose() {
+    _registrationSubscription?.cancel();
+    installationId.dispose();
+    authorizationStatus.dispose();
+  }
+
+  // ===================== INISIALISASI NOTIFIKASI LOKAL =====================
+
   Future<void> initialize() async {
     tz.initializeTimeZones();
     tz.setLocalLocation(tz.getLocation('Asia/Jakarta'));
@@ -35,7 +87,7 @@ class NotificationService implements TaskReminderService {
     }
 
     const androidSettings = AndroidInitializationSettings(
-      '@mipmap/ic_launcher',
+      '@drawable/ic_notification',
     );
     const darwinSettings = DarwinInitializationSettings();
 
@@ -47,11 +99,20 @@ class NotificationService implements TaskReminderService {
 
     await _plugin.initialize(settings: settings);
 
+    await requestNotificationPermission();
+  }
+
+  @override
+  Future<bool> requestNotificationPermission() async {
+    if (kIsWeb) {
+      _notificationsEnabled = false;
+      return false;
+    }
+
     final androidPlugin = _plugin
         .resolvePlatformSpecificImplementation<
           AndroidFlutterLocalNotificationsPlugin
         >();
-
     final permissionGranted = await androidPlugin
         ?.requestNotificationsPermission();
     final iosPlugin = _plugin
@@ -65,6 +126,7 @@ class NotificationService implements TaskReminderService {
     );
     _notificationsEnabled =
         (permissionGranted ?? true) && (iosPermissionGranted ?? true);
+    return _notificationsEnabled;
   }
 
   // ===================== FR-05: PENGINGAT DEADLINE TUGAS =====================
@@ -216,7 +278,13 @@ class NotificationService implements TaskReminderService {
     await _plugin.cancel(id: taskId * 10 + 3);
   }
 
-  // ===================== FR-12: NOTIFIKASI KELOMPOK (MODUL 3) =====================
+  @override
+  Future<void> clearAllReminders() async {
+    if (kIsWeb) return;
+    await _plugin.cancelAll();
+  }
+
+  // ===================== FR-12: NOTIFIKASI KELOMPOK =====================
 
   /// Menjadwalkan pengingat H-1 untuk sesi kumpul kelompok.
   Future<void> scheduleGroupSessionReminder({
