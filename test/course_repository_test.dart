@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nama_project/data/app_data_repository.dart';
-import 'package:nama_project/data/course_repository.dart';
-import 'package:nama_project/models/course.dart';
+import 'package:OnTimeIn/data/app_data_repository.dart';
+import 'package:OnTimeIn/data/course_repository.dart';
+import 'package:OnTimeIn/models/course.dart';
 
 void main() {
   test(

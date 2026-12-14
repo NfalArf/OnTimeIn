@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nama_project/main.dart';
-import 'package:nama_project/models/task.dart';
-import 'package:nama_project/screens/detail_screen.dart';
-import 'package:nama_project/screens/focus_timer_screen.dart';
-import 'package:nama_project/widgets/scratchpad_sketch.dart';
-import 'package:nama_project/widgets/task_card.dart';
+import 'package:OnTimeIn/main.dart';
+import 'package:OnTimeIn/models/task.dart';
+import 'package:OnTimeIn/screens/detail_screen.dart';
+import 'package:OnTimeIn/screens/focus_timer_screen.dart';
+import 'package:OnTimeIn/widgets/scratchpad_sketch.dart';
+import 'package:OnTimeIn/widgets/task_card.dart';
 
 import 'support/fake_task_reminder_service.dart';
 import 'support/in_memory_app_data.dart';

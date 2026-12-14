@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nama_project/models/task.dart';
-import 'package:nama_project/utils/reminder_planner.dart';
-import 'package:nama_project/utils/task_date_windows.dart';
+import 'package:OnTimeIn/models/task.dart';
+import 'package:OnTimeIn/utils/reminder_planner.dart';
+import 'package:OnTimeIn/utils/task_date_windows.dart';
 
 Task _task(int id, DateTime deadline, {bool completed = false}) => Task(
   id: id,

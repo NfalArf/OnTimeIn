@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nama_project/data/group_repository.dart';
-import 'package:nama_project/models/group_session.dart';
+import 'package:OnTimeIn/data/group_repository.dart';
+import 'package:OnTimeIn/models/group_session.dart';
 
 void main() {
   group('Modul 3 - Kolaborasi dan Pertemuan Kelompok Unit Tests', () {

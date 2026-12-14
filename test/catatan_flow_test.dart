@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nama_project/main.dart';
+import 'package:OnTimeIn/main.dart';
 
 import 'support/fake_task_reminder_service.dart';
 import 'support/in_memory_app_data.dart';
