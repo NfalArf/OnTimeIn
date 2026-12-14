@@ -14,6 +14,24 @@ class MainActivity : FlutterActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             "ontimein/home_widget",
         ).setMethodCallHandler { call, result ->
+            if (call.method == "clearSummary") {
+                getSharedPreferences(
+                    OnTimeInWidgetProvider.PREFERENCES,
+                    Context.MODE_PRIVATE,
+                ).edit()
+                    .clear()
+                    .apply()
+
+                val manager = AppWidgetManager.getInstance(this)
+                val provider = ComponentName(this, OnTimeInWidgetProvider::class.java)
+                OnTimeInWidgetProvider.updateWidgets(
+                    this,
+                    manager.getAppWidgetIds(provider),
+                )
+                result.success(null)
+                return@setMethodCallHandler
+            }
+
             if (call.method != "updateSummary") {
                 result.notImplemented()
                 return@setMethodCallHandler

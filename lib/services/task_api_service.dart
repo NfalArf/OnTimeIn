@@ -1,14 +1,54 @@
 
 import 'dart:convert';
+import 'dart:async';
+import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
 import '../config/api_config.dart';
 import '../models/task.dart';
 import 'auth_service.dart';
+import 'task_api.dart';
 
-class TaskApiService {
+class TaskApiService implements TaskApi {
+  TaskApiService();
+
   static String get _endpoint => '${ApiConfig.baseUrl}/tasks';
+  static String get _healthEndpoint => '${ApiConfig.baseUrl}/health';
+
+  static Future<void> _ensureServerAvailable() async {
+    final response = await _send(
+      http
+          .get(Uri.parse(_healthEndpoint), headers: const {
+            'Accept': 'application/json',
+          })
+          .timeout(const Duration(seconds: 8)),
+    );
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(
+        'Tidak ada koneksi ke server. Perubahan tidak disimpan.',
+      );
+    }
+  }
+
+  static Future<http.Response> _send(Future<http.Response> request) async {
+    try {
+      return await request;
+    } on TimeoutException {
+      throw Exception(
+        'Tidak ada koneksi ke server. Perubahan tidak disimpan.',
+      );
+    } on SocketException {
+      throw Exception(
+        'Tidak ada koneksi ke server. Perubahan tidak disimpan.',
+      );
+    } on http.ClientException {
+      throw Exception(
+        'Tidak ada koneksi ke server. Perubahan tidak disimpan.',
+      );
+    }
+  }
 
   // =====================================================
   // AUTHENTICATION HEADERS
@@ -100,13 +140,17 @@ class TaskApiService {
   // GET TASKS
   // =====================================================
 
-  static Future<List<Task>> fetchTasks() async {
-    final response = await http
-        .get(
-          Uri.parse(_endpoint),
-          headers: await _headers(),
-        )
-        .timeout(const Duration(seconds: 15));
+  @override
+  Future<List<Task>> fetchTasks() async {
+    await _ensureServerAvailable();
+    final response = await _send(
+      http
+          .get(
+            Uri.parse(_endpoint),
+            headers: await _headers(),
+          )
+          .timeout(const Duration(seconds: 15)),
+    );
 
     final body = _decodeResponse(response);
     final data = body['data'];
@@ -128,14 +172,18 @@ class TaskApiService {
   // POST TASK
   // =====================================================
 
-  static Future<Task> addTask(Task task) async {
-    final response = await http
-        .post(
-          Uri.parse(_endpoint),
-          headers: await _headers(),
-          body: jsonEncode(_taskPayload(task)),
-        )
-        .timeout(const Duration(seconds: 15));
+  @override
+  Future<Task> addTask(Task task) async {
+    await _ensureServerAvailable();
+    final response = await _send(
+      http
+          .post(
+            Uri.parse(_endpoint),
+            headers: await _headers(),
+            body: jsonEncode(_taskPayload(task)),
+          )
+          .timeout(const Duration(seconds: 15)),
+    );
 
     final body = _decodeResponse(response);
 
@@ -147,18 +195,22 @@ class TaskApiService {
   // =====================================================
 
   
-  static Future<void> updateTask(Task task) async {
+  @override
+  Future<void> updateTask(Task task) async {
     if (task.id <= 0) {
       throw Exception('ID tugas tidak valid.');
     }
 
-    final response = await http
-        .put(
-          Uri.parse('$_endpoint/${task.id}'),
-          headers: await _headers(),
-          body: jsonEncode(_taskPayload(task)),
-        )
-        .timeout(const Duration(seconds: 15));
+    await _ensureServerAvailable();
+    final response = await _send(
+      http
+          .put(
+            Uri.parse('$_endpoint/${task.id}'),
+            headers: await _headers(),
+            body: jsonEncode(_taskPayload(task)),
+          )
+          .timeout(const Duration(seconds: 15)),
+    );
 
     _decodeResponse(response);
   }
@@ -168,17 +220,21 @@ class TaskApiService {
   // DELETE TASK
   // =====================================================
 
-  static Future<void> deleteTask(int id) async {
+  @override
+  Future<void> deleteTask(int id) async {
     if (id <= 0) {
       throw Exception('ID tugas tidak valid.');
     }
 
-    final response = await http
-        .delete(
-          Uri.parse('$_endpoint/$id'),
-          headers: await _headers(),
-        )
-        .timeout(const Duration(seconds: 15));
+    await _ensureServerAvailable();
+    final response = await _send(
+      http
+          .delete(
+            Uri.parse('$_endpoint/$id'),
+            headers: await _headers(),
+          )
+          .timeout(const Duration(seconds: 15)),
+    );
 
     _decodeResponse(response);
   }

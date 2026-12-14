@@ -7,10 +7,22 @@ import '../utils/task_date_windows.dart';
 
 abstract interface class HomeWidgetSyncService {
   Future<void> sync(List<Task> tasks);
+  Future<void> clear();
 }
 
 class AndroidHomeWidgetSyncService implements HomeWidgetSyncService {
   static const _channel = MethodChannel('ontimein/home_widget');
+
+  @override
+  Future<void> clear() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+
+    try {
+      await _channel.invokeMethod<void>('clearSummary');
+    } on MissingPluginException catch (error) {
+      debugPrint('Widget Android tidak tersedia pada host ini: $error');
+    }
+  }
 
   @override
   Future<void> sync(List<Task> tasks) async {

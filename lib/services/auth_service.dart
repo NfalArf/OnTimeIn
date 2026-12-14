@@ -3,8 +3,12 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 
 import '../config/api_config.dart';
+import '../data/app_data_repository.dart';
+import 'notification_service.dart';
+import 'home_widget_sync_service.dart';
 
 class AuthException implements Exception {
   final int statusCode;
@@ -147,6 +151,70 @@ class AuthService {
     _handleResponse(response);
   }
 
+  static Future<void> updateProfilePhoto(XFile photo) async {
+    final token = await getToken();
+    if (token == null || token.isEmpty) {
+      throw AuthException(
+        statusCode: 401,
+        message: 'Token autentikasi tidak ditemukan.',
+      );
+    }
+
+    final photoBytes = await photo.readAsBytes();
+    if (photoBytes.length > 2 * 1024 * 1024) {
+      throw Exception('Ukuran foto maksimal 2 MB.');
+    }
+
+    final request =
+        http.MultipartRequest('PUT', Uri.parse(ApiConfig.mePhotoUrl))
+          ..headers['Authorization'] = 'Bearer $token'
+          ..headers['Accept'] = 'application/json'
+          ..files.add(
+            http.MultipartFile.fromBytes(
+              'photo',
+              photoBytes,
+              filename: photo.name,
+            ),
+          );
+
+    final streamedResponse = await request.send().timeout(
+      const Duration(seconds: 30),
+    );
+    final response = await http.Response.fromStream(streamedResponse);
+    _handleResponse(response);
+  }
+
+  static Future<Uint8List?> getProfilePhoto() async {
+    final token = await getToken();
+    if (token == null || token.isEmpty) {
+      throw AuthException(
+        statusCode: 401,
+        message: 'Token autentikasi tidak ditemukan.',
+      );
+    }
+
+    final response = await http
+        .get(
+          Uri.parse(ApiConfig.mePhotoUrl),
+          headers: {'Authorization': 'Bearer $token'},
+        )
+        .timeout(const Duration(seconds: 15));
+
+    if (response.statusCode == 404) return null;
+    if (response.statusCode == 401) {
+      await logout();
+      throw AuthException(
+        statusCode: 401,
+        message: 'Sesi berakhir. Silakan login kembali.',
+      );
+    }
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      _handleResponse(response);
+    }
+
+    return response.bodyBytes;
+  }
+
   // =====================================================
   // GET SAVED TOKEN
   // =====================================================
@@ -172,6 +240,9 @@ class AuthService {
   // =====================================================
   static Future<void> logout() async {
     await _storage.delete(key: _tokenKey);
+    await AppDataRepository.instance.clearAllLocalData();
+    await NotificationService.instance.clearAllReminders();
+    await AndroidHomeWidgetSyncService().clear();
   }
 
   // =====================================================

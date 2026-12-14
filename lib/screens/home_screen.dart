@@ -45,9 +45,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   late final AppDataRepository _dataRepository =
       widget.dataRepository ?? AppDataRepository.instance;
-  late final TaskRepository _repository = TaskRepository(
-    dataRepository: _dataRepository,
-  );
+  late final TaskRepository _repository = TaskRepository();
   late final CourseRepository _courseRepository = CourseRepository(
     dataRepository: _dataRepository,
   );
@@ -95,6 +93,7 @@ Future<void> _loadTasks() async {
   setState(() {
     _isLoading = true;
     _errorMessage = null;
+    _tasks = [];
   });
 
   try {

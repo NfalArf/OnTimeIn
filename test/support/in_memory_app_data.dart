@@ -86,6 +86,12 @@ class _InMemoryAppDataRepository implements AppDataRepository {
   @override
   Future<void> deleteTaskMetadata(int id) async {}
 
+  @override
+  Future<void> clearAllLocalData() async {
+    _tasks.clear();
+    _courses.clear();
+  }
+
 
   @override
   Future<void> addCourse(Course course) async {

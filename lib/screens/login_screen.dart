@@ -5,6 +5,7 @@ import '../utils/validators.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../services/auth_service.dart';
+import '../data/app_data_repository.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -47,6 +48,8 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) return;
 
       if (result['success'] == true) {
+        await AppDataRepository.instance.clearAllLocalData();
+        if (!mounted) return;
         Navigator.pushReplacementNamed(
           context,
           AppRoutes.home,

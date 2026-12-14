@@ -9,3 +9,7 @@ Future<String?> readStoredData(String? overridePath) async {
 Future<void> writeStoredData(String data, String? overridePath) async {
   web.window.localStorage.setItem(overridePath ?? _defaultStorageKey, data);
 }
+
+Future<void> clearStoredData(String? overridePath) async {
+  web.window.localStorage.removeItem(overridePath ?? _defaultStorageKey);
+}

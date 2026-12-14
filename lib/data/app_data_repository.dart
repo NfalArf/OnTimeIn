@@ -16,15 +16,15 @@ class AppDataRepository {
     List<Task>? initialTasks,
     List<Course>? initialCourses,
   }) : _storageFileOverride = storageFile,
-       _tasks = List.of(initialTasks ?? _seedTasks()),
-       _courses = List.of(initialCourses ?? _seedCourses());
+       _tasks = List.of(initialTasks ?? const <Task>[]),
+       _courses = List.of(initialCourses ?? const <Course>[]);
 
   static final AppDataRepository instance = AppDataRepository._();
 
   AppDataRepository._()
     : _storageFileOverride = null,
-      _tasks = _seedTasks(),
-      _courses = List.of(_seedCourses());
+      _tasks = [],
+      _courses = [];
 
   static const _schemaVersion = 2;
 
@@ -191,6 +191,16 @@ class AppDataRepository {
       _taskMetadata[id] = previousMetadata;
       rethrow;
     }
+  }
+
+  Future<void> clearAllLocalData() async {
+    await _initializing?.catchError((Object _) {});
+    await _writeTail.catchError((Object _) {});
+
+    _tasks.clear();
+    _courses.clear();
+    _taskMetadata.clear();
+    await clearStoredData(_storageFileOverride?.path);
   }
 
   // =====================================================
@@ -404,56 +414,4 @@ class AppDataRepository {
     return completer.future;
   }
 
-  // =====================================================
-  // SEED DATA
-  // =====================================================
-
-  static List<Task> _seedTasks() {
-    final today = DateTime.now();
-
-    DateTime deadlineIn(int days, int hour) =>
-        DateTime(today.year, today.month, today.day + days, hour, 59);
-
-    return [
-      Task(
-        id: 1,
-        title: 'Mobile Programming Assignment',
-        course: 'Pemrograman Mobile',
-        deadline: deadlineIn(3, 23),
-        priority: TaskPriority.high,
-      ),
-      Task(
-        id: 2,
-        title: 'Database Report',
-        course: 'Basis Data',
-        deadline: deadlineIn(7, 23),
-        priority: TaskPriority.medium,
-      ),
-      Task(
-        id: 3,
-        title: 'Read Chapter 4 and make notes',
-        course: 'Human Computer Interaction',
-        deadline: deadlineIn(10, 10),
-        priority: TaskPriority.normal,
-      ),
-      Task(
-        id: 4,
-        title: 'Group presentation outline',
-        course: 'Software Engineering',
-        deadline: deadlineIn(14, 16),
-        priority: TaskPriority.normal,
-        isCompleted: true,
-      ),
-    ];
-  }
-
-  static List<Course> _seedCourses() => const [
-    Course(id: 'course-1', name: 'Rekayasa Perangkat Lunak', semester: 5),
-    Course(id: 'course-2', name: 'Basis Data', semester: 5),
-    Course(id: 'course-3', name: 'Pemrograman Mobile', semester: 5),
-    Course(id: 'course-4', name: 'Algoritma dan Pemrograman', semester: 1),
-    Course(id: 'course-5', name: 'Struktur Data', semester: 3),
-    Course(id: 'course-6', name: 'Human Computer Interaction', semester: 5),
-    Course(id: 'course-7', name: 'Software Engineering', semester: 5),
-  ];
 }

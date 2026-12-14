@@ -19,6 +19,11 @@ class FakeTaskReminderService implements TaskReminderService {
   }
 
   @override
+  Future<void> clearAllReminders() async {
+    cancelledTaskIds.clear();
+  }
+
+  @override
   Future<void> refreshDailyReminders(List<Task> tasks) async {
     dailyRefreshCount++;
     lastDailyTasks = List.of(tasks);

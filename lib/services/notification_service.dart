@@ -17,6 +17,7 @@ abstract interface class TaskReminderService {
   Future<void> syncTaskReminders(Task task);
   Future<void> refreshDailyReminders(List<Task> tasks);
   Future<void> cancelReminders(int taskId);
+  Future<void> clearAllReminders();
 }
 
 class NotificationService implements TaskReminderService {
@@ -275,6 +276,12 @@ class NotificationService implements TaskReminderService {
     await _plugin.cancel(id: taskId * 10 + 1);
     await _plugin.cancel(id: taskId * 10 + 2);
     await _plugin.cancel(id: taskId * 10 + 3);
+  }
+
+  @override
+  Future<void> clearAllReminders() async {
+    if (kIsWeb) return;
+    await _plugin.cancelAll();
   }
 
   // ===================== FR-12: NOTIFIKASI KELOMPOK =====================
