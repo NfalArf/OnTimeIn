@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../routes/app_routes.dart';
+import '../services/auth_service.dart';
 import '../services/notification_service.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
@@ -44,6 +46,99 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  Map<String, dynamic>? _user;
+  String? _profileError;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+  }
+
+  Future<void> _loadProfile() async {
+    setState(() => _profileError = null);
+    try {
+      final result = await AuthService.getMe();
+      if (!mounted) return;
+      setState(() => _user = result['data'] as Map<String, dynamic>);
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _profileError = 'Gagal memuat profil: $error');
+    }
+  }
+
+  Future<void> _editName() async {
+    var name = '${_user?['name'] ?? ''}';
+
+    final newName = await showDialog<String>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Ubah nama'),
+        content: TextFormField(
+          initialValue: name,
+          autofocus: true,
+          maxLength: 100,
+          decoration: const InputDecoration(labelText: 'Nama'),
+          onChanged: (value) => name = value,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, name.trim()),
+            child: const Text('Simpan'),
+          ),
+        ],
+      ),
+    );
+
+    if (newName == null || !mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await AuthService.updateName(newName);
+      await _loadProfile();
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Nama berhasil diperbarui.')),
+      );
+    } catch (error) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Gagal mengubah nama: $error')),
+      );
+    }
+  }
+
+  Future<void> _logout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Logout'),
+        content: const Text('Keluar dari akun ini?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Logout'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true) return;
+
+    await AuthService.logout();
+    if (!mounted) return;
+    Navigator.of(context, rootNavigator: true).pushNamedAndRemoveUntil(
+      AppRoutes.login,
+      (route) => false,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final notificationsEnabled = widget.reminderService.notificationsEnabled;
@@ -58,18 +153,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: AppSpacing.md),
           _ProfileCard(
             icon: Icons.person_outline_rounded,
-            title: 'Autentikasi belum terhubung',
+            title: _user?['name'] as String? ?? 'Akun saya',
             description:
-                'Form login saat ini belum memverifikasi akun. Nama, email, '
-                'foto profil, dan sesi pengguna belum tersedia.',
+                _user?['email'] as String? ??
+                _profileError ??
+                'Memuat profil...',
           ),
+          const SizedBox(height: AppSpacing.sm),
+          if (_user != null)
+            OutlinedButton.icon(
+              onPressed: _editName,
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('Ubah nama'),
+            )
+          else if (_profileError != null)
+            OutlinedButton(
+              onPressed: _loadProfile,
+              child: const Text('Coba lagi'),
+            ),
           const SizedBox(height: AppSpacing.md),
           _ProfileCard(
             icon: Icons.storage_outlined,
             title: 'Data lokal di perangkat',
             description:
-                'Tugas dan mata kuliah disimpan secara lokal dan belum '
-                'dipisahkan atau disinkronkan berdasarkan akun.',
+                'Tugas masih disimpan di perangkat ini dan belum dipisahkan '
+                'berdasarkan akun.',
           ),
           const SizedBox(height: AppSpacing.xl),
           Text('Pengaturan aplikasi', style: AppTextStyles.title),
@@ -155,13 +263,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             },
           ),
           const SizedBox(height: AppSpacing.md),
-          _ProfileCard(
-            icon: Icons.lock_outline_rounded,
-            title: 'Edit profil dan logout',
-            description:
-                'Belum tersedia karena belum ada autentikasi atau token '
-                'pengguna yang dapat diperbarui maupun dihapus. Integrasikan '
-                'layanan autentikasi sebelum mengaktifkan fitur ini.',
+          OutlinedButton.icon(
+            onPressed: _logout,
+            icon: const Icon(Icons.logout),
+            label: const Text('Logout'),
           ),
         ],
       ),
