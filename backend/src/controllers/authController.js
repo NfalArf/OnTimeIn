@@ -1,4 +1,3 @@
-
 import jwt from 'jsonwebtoken';
 import db from '../config/database.js';
 import bcrypt from 'bcryptjs';
@@ -113,6 +112,7 @@ export const register = async (req, res) => {
 // ==========================================
 // LOGIN
 // ==========================================
+
 export const login = async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -206,6 +206,9 @@ export const login = async (req, res) => {
 };
 
 
+// ==========================================
+// GET PROFILE
+// ==========================================
 export const getMe = async (req, res) => {
   try {
     const [users] = await db.execute(
@@ -230,6 +233,48 @@ export const getMe = async (req, res) => {
     });
   } catch (error) {
     console.error('Get profile error:', error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Terjadi kesalahan pada server.',
+    });
+  }
+};
+
+// ==========================================
+// UPDATE PROFILE (nama)
+// ==========================================
+export const updateMe = async (req, res) => {
+  try {
+    const { name } = req.body;
+    const cleanName = typeof name === 'string' ? name.trim() : '';
+
+    if (cleanName.length < 2 || cleanName.length > 100) {
+      return res.status(400).json({
+        success: false,
+        message: 'Nama harus terdiri dari 2–100 karakter.',
+      });
+    }
+
+    const [result] = await db.execute(
+      'UPDATE users SET name = ? WHERE id = ?',
+      [cleanName, req.user.id]
+    );
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Pengguna tidak ditemukan.',
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Profil berhasil diperbarui.',
+      data: { id: req.user.id, name: cleanName },
+    });
+  } catch (error) {
+    console.error('Update profile error:', error.message);
 
     return res.status(500).json({
       success: false,

@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import '../routes/app_routes.dart';
@@ -6,6 +5,7 @@ import '../utils/validators.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../services/auth_service.dart';
+import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -68,6 +68,18 @@ class _LoginScreenState extends State<LoginScreen> {
           _isLoading = false;
         });
       }
+    }
+  }
+
+  Future<void> _openRegister() async {
+    final email = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(builder: (_) => const RegisterScreen()),
+    );
+
+    if (email != null && mounted) {
+      _emailController.text = email;
+      _passwordController.clear();
     }
   }
 
@@ -285,7 +297,14 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
 
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 12),
+
+                    TextButton(
+                      onPressed: _isLoading ? null : _openRegister,
+                      child: const Text('Belum punya akun? Daftar'),
+                    ),
+
+                    const SizedBox(height: 12),
 
                     Text(
                       'ORGANIZE YOUR DAY, ONE TASK AT A TIME',

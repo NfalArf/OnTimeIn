@@ -74,7 +74,8 @@ class AuthService {
     final result = _handleResponse(response);
 
     // Simpan JWT jika login berhasil.
-    final token = result['token'];
+    final data = result['data'];
+    final token = data is Map<String, dynamic> ? data['token'] : null;
 
     if (response.statusCode >= 200 &&
         response.statusCode < 300 &&
@@ -127,6 +128,23 @@ class AuthService {
     }
 
     return _handleResponse(response);
+  }
+
+  // =====================================================
+  // UPDATE PROFILE
+  // =====================================================
+  static Future<void> updateName(String name) async {
+    final token = await getToken();
+
+    final response = await http
+        .put(
+          Uri.parse(ApiConfig.meUrl),
+          headers: {..._headers, 'Authorization': 'Bearer $token'},
+          body: jsonEncode({'name': name}),
+        )
+        .timeout(const Duration(seconds: 15));
+
+    _handleResponse(response);
   }
 
   // =====================================================

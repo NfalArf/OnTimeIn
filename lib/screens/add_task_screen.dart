@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -204,6 +203,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
 
             DropdownButtonFormField<String>(
               initialValue: _selectedCourse?.id,
+              isExpanded: true,
               decoration: const InputDecoration(
                 labelText: 'Mata kuliah',
                 border: OutlineInputBorder(),
@@ -211,7 +211,7 @@ class _AddTaskScreenState extends State<AddTaskScreen> {
               items: widget.courses.map((course) {
                 return DropdownMenuItem<String>(
                   value: course.id,
-                  child: Text(course.name),
+                  child: Text(course.name, overflow: TextOverflow.ellipsis),
                 );
               }).toList(),
               validator: (value) =>

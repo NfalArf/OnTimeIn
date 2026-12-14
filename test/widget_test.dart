@@ -64,7 +64,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.person_outline));
     await tester.pumpAndSettle();
 
-    expect(find.text('Autentikasi belum terhubung'), findsOneWidget);
+    expect(find.text('Akun saya'), findsOneWidget);
     expect(find.text('Data lokal di perangkat'), findsOneWidget);
   });
 
