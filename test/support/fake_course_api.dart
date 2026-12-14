@@ -1,10 +1,9 @@
-
-import 'package:nama_project/models/course.dart';
-import 'package:nama_project/services/course_api.dart';
+import 'package:ontimein/models/course.dart';
+import 'package:ontimein/services/course_api.dart';
 
 class FakeCourseApi implements CourseApi {
   FakeCourseApi({List<Course> initialCourses = const []})
-      : _courses = List.of(initialCourses);
+    : _courses = List.of(initialCourses);
 
   final List<Course> _courses;
 

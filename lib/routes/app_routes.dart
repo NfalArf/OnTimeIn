@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/app_data_repository.dart';
 import '../models/task.dart';
 import '../screens/add_task_screen.dart';
+import '../screens/auth_gate.dart';
 import '../screens/catatan_form_screen.dart';
 import '../screens/detail_screen.dart';
 import '../screens/home_screen.dart';
@@ -34,6 +35,14 @@ class AppRoutes {
 
     switch (settings.name) {
       case '/':
+        return MaterialPageRoute<void>(
+          builder: (_) => AuthGate(
+            dataRepository: dataRepository,
+            reminderService: reminderService,
+          ),
+          settings: settings,
+        );
+
       case login:
         return MaterialPageRoute<void>(
           builder: (_) => const LoginScreen(),

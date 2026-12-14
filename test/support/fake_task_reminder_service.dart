@@ -1,5 +1,5 @@
-import 'package:nama_project/models/task.dart';
-import 'package:nama_project/services/notification_service.dart';
+import 'package:ontimein/models/task.dart';
+import 'package:ontimein/services/notification_service.dart';
 
 class FakeTaskReminderService implements TaskReminderService {
   @override

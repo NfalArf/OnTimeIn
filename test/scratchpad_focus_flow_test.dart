@@ -1,33 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:OnTimeIn/main.dart';
-import 'package:OnTimeIn/models/task.dart';
-import 'package:OnTimeIn/screens/detail_screen.dart';
-import 'package:OnTimeIn/screens/focus_timer_screen.dart';
-import 'package:OnTimeIn/widgets/scratchpad_sketch.dart';
-import 'package:OnTimeIn/widgets/task_card.dart';
+import 'package:ontimein/models/task.dart';
+import 'package:ontimein/screens/detail_screen.dart';
+import 'package:ontimein/screens/focus_timer_screen.dart';
+import 'package:ontimein/widgets/scratchpad_sketch.dart';
+import 'package:ontimein/widgets/task_card.dart';
 
 import 'support/fake_task_reminder_service.dart';
 import 'support/in_memory_app_data.dart';
 
-Future<InMemoryAppData> _signIn(WidgetTester tester) async {
-  final appData = InMemoryAppData.create();
+Future<InMemoryAppData> _openHome(WidgetTester tester) async {
+  final appData = createHomeAppData();
   await tester.pumpWidget(
-    OnTimeInApp(
-      dataRepository: appData.repository,
-      reminderService: FakeTaskReminderService(),
-    ),
+    buildHomeTestApp(appData, reminderService: FakeTaskReminderService()),
   );
-  await tester.enterText(
-    find.byType(TextFormField).at(0),
-    'student@example.com',
-  );
-  await tester.enterText(find.byType(TextFormField).at(1), 'password123');
-  await tester.ensureVisible(find.text('Masuk'));
-  await tester.pumpAndSettle();
-  await tester.tap(find.text('Masuk'));
-  await tester.pump(const Duration(seconds: 2));
   await tester.pumpAndSettle();
   return appData;
 }
@@ -52,7 +39,7 @@ void main() {
       ),
     );
 
-    final appData = await _signIn(tester);
+    final appData = await _openHome(tester);
     addTearDown(appData.dispose);
 
     await tester.drag(find.byType(ListView).first, const Offset(0, -260));
@@ -127,6 +114,8 @@ void main() {
     expect(cardSketchSize.height, greaterThan(cardSketchSize.width));
     expect(find.text('Referensi'), findsOneWidget);
     expect(find.text('Tautan'), findsOneWidget);
+    await tester.ensureVisible(find.text('Tautan'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Tautan'));
     await tester.pumpAndSettle();
     expect(urlLauncherCalls, hasLength(1));
@@ -173,7 +162,7 @@ void main() {
   testWidgets('scratchpad rejects an invalid URL and allows a valid link', (
     WidgetTester tester,
   ) async {
-    final appData = await _signIn(tester);
+    final appData = await _openHome(tester);
     addTearDown(appData.dispose);
     await tester.drag(find.byType(ListView).first, const Offset(0, -260));
     await tester.pumpAndSettle();
@@ -207,7 +196,7 @@ void main() {
   testWidgets('focus timer can be opened from the Focus tab', (
     WidgetTester tester,
   ) async {
-    final appData = await _signIn(tester);
+    final appData = await _openHome(tester);
     addTearDown(appData.dispose);
 
     await tester.tap(find.text('Focus').last);

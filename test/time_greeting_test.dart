@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nama_project/utils/time_greeting.dart';
+import 'package:ontimein/utils/time_greeting.dart';
 
 void main() {
   test('selects greeting for each local time range', () {

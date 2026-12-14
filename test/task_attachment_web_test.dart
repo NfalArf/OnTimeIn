@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:OnTimeIn/services/task_attachment_service_web.dart'
+import 'package:ontimein/services/task_attachment_service_web.dart'
     as web_attachment;
 
 void main() {

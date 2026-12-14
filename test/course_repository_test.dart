@@ -1,9 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:OnTimeIn/data/app_data_repository.dart';
-import 'package:OnTimeIn/data/course_repository.dart';
-import 'package:OnTimeIn/models/course.dart';
+import 'package:ontimein/data/app_data_repository.dart';
+import 'package:ontimein/data/course_repository.dart';
+import 'package:ontimein/models/course.dart';
+
+import 'support/fake_course_api.dart';
 
 void main() {
   test(
@@ -14,6 +16,7 @@ void main() {
       );
       addTearDown(() => directory.delete(recursive: true));
       final repository = CourseRepository(
+        courseApi: FakeCourseApi(),
         dataRepository: AppDataRepository(
           storageFile: File(
             '${directory.path}${Platform.pathSeparator}data.json',

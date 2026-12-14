@@ -1,6 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:OnTimeIn/main.dart';
 
 import 'support/fake_task_reminder_service.dart';
 import 'support/in_memory_app_data.dart';
@@ -9,23 +8,11 @@ void main() {
   testWidgets('validates and returns a note to the task detail', (
     WidgetTester tester,
   ) async {
-    final appData = InMemoryAppData.create();
+    final appData = createHomeAppData();
     addTearDown(appData.dispose);
     await tester.pumpWidget(
-      OnTimeInApp(
-        dataRepository: appData.repository,
-        reminderService: FakeTaskReminderService(),
-      ),
+      buildHomeTestApp(appData, reminderService: FakeTaskReminderService()),
     );
-
-    await tester.enterText(
-      find.byType(TextFormField).at(0),
-      'naufal@example.com',
-    );
-    await tester.enterText(find.byType(TextFormField).at(1), 'password123');
-    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Masuk'));
-    await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
-    await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
 
     await tester.drag(find.byType(ListView).first, const Offset(0, -700));

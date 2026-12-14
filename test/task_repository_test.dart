@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:nama_project/data/task_repository.dart';
-import 'package:nama_project/models/task.dart';
-import 'package:nama_project/services/task_api.dart';
+import 'package:ontimein/data/task_repository.dart';
+import 'package:ontimein/models/task.dart';
+import 'package:ontimein/services/task_api.dart';
 
 class _FakeTaskApi implements TaskApi {
   List<Task> tasks = [];

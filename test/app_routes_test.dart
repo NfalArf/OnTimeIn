@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:OnTimeIn/routes/app_routes.dart';
+import 'package:ontimein/routes/app_routes.dart';
 
 void main() {
   test('root route opens login', () {
